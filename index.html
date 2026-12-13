@@ -1,0 +1,2668 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f1115" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PawsSafe" />
+  <meta name="description" content="Aplikasi PWA untuk mengaburkan bahagian luka pada gambar kucing supaya selamat dimuat naik ke TikTok dan Threads tanpa sekatan AI." />
+  <title>PawsSafe — Editor Kabur Kucing Mesra TikTok & Threads</title>
+
+  <!-- Favicon SVG (tanpa base64) -->
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f59e0b'/%3E%3Cpath d='M32 10L14 18v13c0 12.2 7.7 23.6 18 27 10.3-3.4 18-14.8 18-27V18L32 10z' fill='%230f1115'/%3E%3Ccircle cx='26' cy='28' r='3' fill='%23fbbf24'/%3E%3Ccircle cx='38' cy='28' r='3' fill='%23fbbf24'/%3E%3Ccircle cx='22' cy='35' r='2.5' fill='%23fbbf24'/%3E%3Ccircle cx='42' cy='35' r='2.5' fill='%23fbbf24'/%3E%3Cpath d='M32 33c-4 0-7 3.2-7 6.5 0 2.5 2 4 4.5 4 1.2 0 2-.4 2.5-.8.5.4 1.3.8 2.5.8 2.5 0 4.5-1.5 4.5-4 0-3.3-3-6.5-7-6.5z' fill='%23fbbf24'/%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fon Inter dari Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    // Konfigurasi tema Tailwind untuk estetika studio gelap yang bersih
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              950: '#0b0d11',
+              900: '#0f1115',
+              800: '#171a21',
+              700: '#212630',
+              600: '#2d3340',
+            },
+            paw: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Gaya khas ringan untuk pengalaman sentuhan mudah alih dan kawalan slider */
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Halang skrol halaman semasa melukis pada kanvas */
+    #canvas-viewport {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Corak papan catur halus di belakang gambar */
+    .checker-bg {
+      background-color: #13161c;
+      background-image:
+        linear-gradient(45deg, #1b1f28 25%, transparent 25%),
+        linear-gradient(-45deg, #1b1f28 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1b1f28 75%),
+        linear-gradient(-45deg, transparent 75%, #1b1f28 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    /* Slider tersuai untuk kawalan saiz berus & tahap kabur */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #2d3340;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #fbbf24;
+      border: 3px solid #0f1115;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #fbbf24;
+      border: 3px solid #0f1115;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+
+    /* Sembunyikan bar skrol melintang pada baris butang cip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+
+<body class="bg-surface-950 text-slate-100 min-h-[100dvh] flex flex-col overflow-x-hidden selection:bg-paw-500/30">
+
+  <!-- ===================================================================== -->
+  <!-- BAR ATAS (HEADER APLIKASI)                                            -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-surface-900/90 backdrop-blur-md border-b border-surface-700/70 px-3 sm:px-5 py-2.5">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <!-- Logo & Nama Aplikasi -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-paw-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 shrink-0">
+          <!-- Ikon Perisai + Tapak Kucing SVG -->
+          <svg class="w-5 h-5 text-surface-950" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-2.5 8.5a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm5 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm-7 2.5a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm9 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zM12 12c-1.8 0-3.2 1.4-3.2 2.9 0 1.1.9 1.8 2 1.8.6 0 1-.2 1.2-.4.2.2.6.4 1.2.4 1.1 0 2-.7 2-1.8 0-1.5-1.4-2.9-3.2-2.9z"/>
+          </svg>
+        </div>
+        <div class="leading-tight truncate">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-1.5">
+            PawsSafe
+            <span class="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">PWA</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 truncate">Kabur Luka Kucing • TikTok & Threads</p>
+        </div>
+      </div>
+
+      <!-- Butang Tindakan Kanan -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Butang Tip Anti-Flag -->
+        <button id="btn-tips" type="button" class="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 border border-surface-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition" title="Tip Elak Kena Flag">
+          <svg class="w-4 h-4 text-paw-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="hidden md:inline">Tip Anti-Flag</span>
+        </button>
+
+        <!-- Butang Pasang PWA -->
+        <button id="btn-install" type="button" class="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 border border-surface-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition" title="Pasang ke Skrin Utama">
+          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+          </svg>
+          <span class="hidden sm:inline">Pasang App</span>
+        </button>
+
+        <!-- Butang Simpan / Eksport -->
+        <button id="btn-export-open" type="button" disabled class="px-3.5 py-2.5 sm:px-4 sm:py-2 rounded-xl bg-paw-500 hover:bg-paw-400 active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-surface-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          <span>Simpan</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Input Fail Tersembunyi untuk Gambar / Kamera -->
+  <input id="file-input" type="file" accept="image/*" class="hidden" />
+
+  <!-- ===================================================================== -->
+  <!-- RUANG KERJA UTAMA (SKRIN MULA / EDITOR KANVAS)                        -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 flex flex-col max-w-5xl w-full mx-auto relative">
+
+    <!-- 1. SKRIN MULA (BILA TIADA GAMBAR DIMUAT NAIK) -->
+    <section id="empty-state" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-8">
+      <div id="dropzone" class="w-full max-w-lg rounded-3xl bg-surface-900 border-2 border-dashed border-surface-600 hover:border-paw-500/70 transition p-6 sm:p-8 text-center shadow-2xl">
+        <!-- Ilustrasi SVG Kucing & Perisai -->
+        <div class="w-20 h-20 mx-auto mb-5 rounded-2xl bg-gradient-to-br from-paw-500/20 to-emerald-500/10 border border-paw-500/30 flex items-center justify-center">
+          <svg class="w-11 h-11 text-paw-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+
+        <h2 class="text-xl sm:text-2xl font-bold text-white mb-2">
+          Lindungi Gambar Kucing Anda dari Sekatan AI
+        </h2>
+        <p class="text-sm text-slate-400 leading-relaxed mb-6">
+          Kaburkan bahagian luka atau darah dengan pantas menggunakan <span class="text-paw-400 font-medium">Kabur + Hitam Putih</span> supaya hantaran bantuan kucing anda tidak kena <em>flag</em> di TikTok dan Threads.
+        </p>
+
+        <!-- Butang Muat Naik & Demo -->
+        <div class="flex flex-col sm:flex-row gap-3 justify-center">
+          <button id="btn-pick-photo" type="button" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-paw-500 hover:bg-paw-400 active:scale-[0.98] text-surface-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            Pilih Gambar / Kamera
+          </button>
+
+          <button id="btn-load-demo" type="button" class="w-full sm:w-auto px-5 py-3.5 rounded-2xl bg-surface-800 hover:bg-surface-700 active:scale-[0.98] border border-surface-600 text-slate-200 font-semibold text-sm flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Cuba Gambar Demo
+          </button>
+        </div>
+
+        <!-- Pilihan Automatik Semasa Muat Naik -->
+        <label for="toggle-auto-upload" class="mt-4 flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 cursor-pointer text-left hover:bg-emerald-500/15 transition">
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-bold text-emerald-300 flex items-center gap-1.5">
+              <span>⚡</span> Auto Mesra Sosial Media (1 Klik)
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug mt-0.5">
+              Kesan luka, kabur + hitam putih &amp; tambah label secara automatik sebaik gambar dibuka.
+            </p>
+          </div>
+          <div class="relative inline-flex items-center shrink-0">
+            <input id="toggle-auto-upload" type="checkbox" checked class="sr-only peer" />
+            <div class="w-11 h-6 bg-surface-700 rounded-full peer peer-checked:bg-emerald-500 transition after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+          </div>
+        </label>
+
+        <!-- Kad Kelebihan Privasi & Algoritma -->
+        <div class="mt-7 pt-5 border-t border-surface-800 grid grid-cols-1 sm:grid-cols-3 gap-3 text-left">
+          <div class="p-3 rounded-2xl bg-surface-800/60 border border-surface-700/50">
+            <div class="text-emerald-400 text-xs font-bold mb-0.5 flex items-center gap-1.5">
+              <span>🔒</span> 100% Privasi
+            </div>
+            <p class="text-[11px] text-slate-400">Diproses dalam telefon anda sahaja. Tiada gambar dihantar ke pelayan.</p>
+          </div>
+          <div class="p-3 rounded-2xl bg-surface-800/60 border border-surface-700/50">
+            <div class="text-paw-400 text-xs font-bold mb-0.5 flex items-center gap-1.5">
+              <span>🛡️</span> Mod Anti-AI
+            </div>
+            <p class="text-[11px] text-slate-400">Gabungan kabur + hitam putih mengurangkan pengesanan warna darah.</p>
+          </div>
+          <div class="p-3 rounded-2xl bg-surface-800/60 border border-surface-700/50">
+            <div class="text-sky-400 text-xs font-bold mb-0.5 flex items-center gap-1.5">
+              <span>✨</span> Kekal Tajam
+            </div>
+            <p class="text-[11px] text-slate-400">Wajah comel kucing kekal jelas — hanya kawasan luka dikaburkan.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. SKRIN EDITOR (BILA GAMBAR SUDAH DIMUAT NAIK) -->
+    <section id="editor-state" class="hidden flex-1 flex flex-col">
+
+      <!-- Bar Alat Pantas Atas Kanvas (Undo, Redo, Banding, Zum, Tukar Gambar) -->
+      <div class="px-3 py-2 flex items-center justify-between gap-2 bg-surface-900/70 border-b border-surface-800 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Undo -->
+          <button id="btn-undo" type="button" disabled class="p-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 disabled:opacity-35 disabled:pointer-events-none border border-surface-700 text-slate-200 transition" title="Buat Asal (Undo)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4m-4 4l4 4" />
+            </svg>
+          </button>
+          <!-- Redo -->
+          <button id="btn-redo" type="button" disabled class="p-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 disabled:opacity-35 disabled:pointer-events-none border border-surface-700 text-slate-200 transition" title="Ulang Semula (Redo)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 10H11a5 5 0 00-5 5v2m15-7l-4-4m4 4l-4 4" />
+            </svg>
+          </button>
+          <!-- Reset -->
+          <button id="btn-reset" type="button" class="px-2.5 py-2 rounded-xl bg-surface-800 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/30 active:scale-95 border border-surface-700 text-slate-300 text-xs font-medium transition" title="Tetap Semula Gambar">
+            Set Semula
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <!-- Tahan untuk Banding Sebelum/Selepas -->
+          <button id="btn-compare" type="button" class="px-3 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 active:bg-paw-500 active:text-surface-950 border border-surface-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition select-none" title="Tahan untuk lihat gambar asal">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            <span>Banding</span>
+          </button>
+
+          <!-- Kawalan Zum -->
+          <div class="flex items-center bg-surface-800 rounded-xl border border-surface-700 p-0.5">
+            <button id="btn-zoom-out" type="button" class="p-1.5 rounded-lg hover:bg-surface-700 text-slate-300 transition" title="Zum Keluar">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
+              </svg>
+            </button>
+            <button id="btn-zoom-reset" type="button" class="px-2 py-1 text-[11px] font-semibold text-slate-300 min-w-[42px] text-center" title="Reset Zum">100%</button>
+            <button id="btn-zoom-in" type="button" class="p-1.5 rounded-lg hover:bg-surface-700 text-slate-300 transition" title="Zum Masuk">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Tukar Gambar -->
+          <button id="btn-change-photo" type="button" class="p-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 border border-surface-700 text-slate-200 transition" title="Pilih Gambar Lain">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bar Status Keselamatan Sosial Media (AI Safety Meter) -->
+      <div id="safety-bar" class="px-3 sm:px-5 py-2 bg-surface-900/95 border-b border-surface-800 flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="safety-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.7)]"></span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="safety-title" class="text-xs font-bold text-emerald-300">Mesra TikTok &amp; Threads</span>
+              <span id="safety-score-pill" class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">96% Selamat</span>
+            </div>
+            <p id="safety-desc" class="text-[11px] text-slate-400 truncate">Kawasan luka &amp; tona merah telah dineutralkan secara automatik.</p>
+          </div>
+        </div>
+        <button id="btn-quick-auto" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-95 text-surface-950 font-bold text-xs flex items-center gap-1 shadow-md shadow-emerald-500/20 transition">
+          <span>⚡</span>
+          <span>Auto Selamat</span>
+        </button>
+      </div>
+
+      <!-- Ruang Paparan Kanvas -->
+      <div id="canvas-viewport" class="relative flex-1 min-h-[42vh] sm:min-h-[50vh] flex items-center justify-center overflow-hidden checker-bg p-3 sm:p-6">
+        <!-- Petunjuk Status Terapung -->
+        <div id="canvas-status-pill" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-surface-950/80 backdrop-blur-md border border-surface-700/80 text-[11px] font-medium text-slate-200 shadow-lg flex items-center gap-1.5 transition-opacity duration-200">
+          <span class="w-2 h-2 rounded-full bg-paw-400"></span>
+          <span id="status-pill-text">Sapu jari pada bahagian luka untuk kaburkan</span>
+        </div>
+
+        <!-- Bekas Transformasi untuk Zum & Gerak -->
+        <div id="canvas-transform-layer" class="relative flex items-center justify-center will-change-transform origin-center">
+          <canvas id="editor-canvas" class="max-w-full max-h-[52vh] sm:max-h-[58vh] rounded-xl shadow-2xl ring-1 ring-white/10 block"></canvas>
+        </div>
+
+        <!-- Bulatan Pratonton Berus (Desktop / Semasa Melukis) -->
+        <div id="brush-cursor" class="pointer-events-none fixed z-30 rounded-full border-2 border-paw-400 bg-paw-400/15 shadow-[0_0_0_1px_rgba(0,0,0,0.65)] hidden -translate-x-1/2 -translate-y-1/2"></div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- PANEL KAWALAN BAWAH (MESRA IBU JARI)                                -->
+      <!-- =================================================================== -->
+      <div class="bg-surface-900 border-t border-surface-700/80 px-3 sm:px-5 pt-3 pb-4 space-y-3 z-20">
+
+        <!-- Panel Khas: MOD AUTOMATIK MESRA SOSIAL MEDIA -->
+        <div id="auto-panel" class="hidden space-y-2.5 bg-surface-800/75 rounded-2xl p-3 border border-emerald-500/25">
+          <!-- Pilihan Profil Perlindungan Automatik -->
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <button data-auto-preset="smart" type="button" class="auto-preset-chip active shrink-0 px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5">
+              <span>✨ Pintar (TikTok &amp; Threads)</span>
+            </button>
+            <button data-auto-preset="strict" type="button" class="auto-preset-chip shrink-0 px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5">
+              <span>🛡️ Ketat (Luka Teruk)</span>
+            </button>
+            <button data-auto-preset="full-bw" type="button" class="auto-preset-chip shrink-0 px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5">
+              <span>🎞️ Hitam Putih Penuh</span>
+            </button>
+          </div>
+
+          <!-- Kawalan Kepekaan & Suis Auto-Label -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+            <div class="sm:col-span-7 flex items-center gap-2.5">
+              <div class="flex items-center justify-between w-28 shrink-0">
+                <span class="text-xs font-medium text-slate-300">Kepekaan</span>
+                <span id="label-auto-sens" class="text-xs font-bold text-emerald-400">6/10</span>
+              </div>
+              <input id="slider-auto-sens" type="range" min="1" max="10" value="6" class="studio-slider flex-1" />
+            </div>
+
+            <div class="sm:col-span-5 flex items-center justify-end gap-2">
+              <button id="btn-auto-badge-toggle" type="button" class="flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-semibold border bg-emerald-500/15 border-emerald-500/35 text-emerald-300 transition flex items-center justify-center gap-1.5">
+                <span>🏷️</span>
+                <span id="label-auto-badge-state">Auto Label: ON</span>
+              </button>
+              <button id="btn-rerun-auto" type="button" class="px-3.5 py-2 rounded-xl bg-paw-500 hover:bg-paw-400 active:scale-95 text-surface-950 font-bold text-xs transition shrink-0">
+                Imbas Semula
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Baris 1: Kawalan Slider (Saiz Berus & Tahap Kabur) -->
+        <div id="sliders-panel" class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-surface-800/70 rounded-2xl p-3 border border-surface-700/60">
+          <!-- Slider Saiz Berus -->
+          <div id="brush-size-group" class="flex items-center gap-3">
+            <div class="flex items-center justify-between w-24 shrink-0">
+              <span class="text-xs font-medium text-slate-300">Saiz Berus</span>
+              <span id="label-brush-size" class="text-xs font-bold text-paw-400">42</span>
+            </div>
+            <input id="slider-brush-size" type="range" min="12" max="140" value="42" class="studio-slider flex-1" />
+            <div class="w-7 h-7 rounded-lg bg-surface-900 border border-surface-700 flex items-center justify-center shrink-0">
+              <span id="brush-dot-preview" class="rounded-full bg-paw-400 block" style="width: 12px; height: 12px;"></span>
+            </div>
+          </div>
+
+          <!-- Slider Tahap Kabur / Mozek -->
+          <div id="strength-group" class="flex items-center gap-3">
+            <div class="flex items-center justify-between w-24 shrink-0">
+              <span class="text-xs font-medium text-slate-300">Tahap Kabur</span>
+              <span id="label-strength" class="text-xs font-bold text-paw-400">7</span>
+            </div>
+            <input id="slider-strength" type="range" min="2" max="10" value="7" class="studio-slider flex-1" />
+            <span class="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded-lg shrink-0" id="strength-badge">Kuat</span>
+          </div>
+        </div>
+
+        <!-- Baris 2: Pilihan Gaya Kesan (Muncul untuk Berus, Bujur & Auto-Merah) -->
+        <div id="effect-styles-row" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <button data-effect="blur-bw" type="button" class="effect-chip active shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5">
+            <span>🛡️ Kabur + Hitam Putih</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">Terbaik</span>
+          </button>
+          <button data-effect="blur" type="button" class="effect-chip shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition">
+            💧 Kabur Halus
+          </button>
+          <button data-effect="mosaic-bw" type="button" class="effect-chip shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition">
+            🏁 Mozek + B&amp;W
+          </button>
+          <button data-effect="mosaic" type="button" class="effect-chip shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition">
+            🟦 Mozek Warna
+          </button>
+          <button data-effect="anti-red" type="button" class="effect-chip shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition">
+            🎨 Anti-Merah + Kabur
+          </button>
+        </div>
+
+        <!-- Baris 2B: Panel Pilihan Label Penafian (Hanya muncul bila tab Label dipilih) -->
+        <div id="badge-options-row" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <button data-badge="none" type="button" class="badge-chip active shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition">
+            Tiada Label
+          </button>
+          <button data-badge="ms" type="button" class="badge-chip shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition">
+            ⚠️ Bahagian sensitif dikaburkan • Bantuan Kucing
+          </button>
+          <button data-badge="en" type="button" class="badge-chip shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition">
+            🐾 Cat Rescue • Sensitive Area Blurred
+          </button>
+          <button data-badge="short" type="button" class="badge-chip shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition">
+            ⚠️ Dikaburkan (Mesra Penonton)
+          </button>
+        </div>
+
+        <!-- Baris 3: Bar Alat Utama (Berus, Bujur, Pemadam, Auto-Merah, Gerak, Label) -->
+        <div class="grid grid-cols-6 gap-1.5 sm:gap-2">
+          <!-- Alat 1: Berus -->
+          <button data-tool="brush" type="button" class="tool-btn active flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border transition">
+            <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+            <span class="text-[11px] font-semibold">Berus</span>
+          </button>
+
+          <!-- Alat 2: Bujur / Bulatan Pantas -->
+          <button data-tool="oval" type="button" class="tool-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border transition">
+            <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <ellipse cx="12" cy="12" rx="8" ry="6" />
+            </svg>
+            <span class="text-[11px] font-semibold">Bujur</span>
+          </button>
+
+          <!-- Alat 3: Pemadam -->
+          <button data-tool="eraser" type="button" class="tool-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border transition">
+            <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span class="text-[11px] font-semibold">Padam</span>
+          </button>
+
+          <!-- Alat 4: Mod Automatik Mesra Sosial Media -->
+          <button data-tool="auto" type="button" class="tool-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border transition">
+            <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <span class="text-[11px] font-semibold">Auto</span>
+          </button>
+
+          <!-- Alat 5: Gerak (Pan bila zum) -->
+          <button data-tool="pan" type="button" class="tool-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border transition">
+            <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
+            </svg>
+            <span class="text-[11px] font-semibold">Gerak</span>
+          </button>
+
+          <!-- Alat 6: Label Penafian -->
+          <button data-tool="badge" type="button" class="tool-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border transition">
+            <svg class="w-5 h-5 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+            </svg>
+            <span class="text-[11px] font-semibold">Label</span>
+          </button>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: SIMPAN & KONGSI                                              -->
+  <!-- ===================================================================== -->
+  <div id="modal-export" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-surface-900 border border-surface-700 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-white">Sedia untuk Dimuat Naik</h3>
+          <p class="text-xs text-slate-400">Metadata EXIF & lokasi dibuang secara automatik</p>
+        </div>
+        <button data-close-modal="modal-export" type="button" class="p-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-300">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Pratonton Hasil Akhir -->
+      <div class="rounded-2xl overflow-hidden checker-bg border border-surface-700 flex items-center justify-center p-2 max-h-56">
+        <canvas id="export-preview-canvas" class="max-h-52 max-w-full rounded-xl object-contain"></canvas>
+      </div>
+
+      <!-- Format Fail -->
+      <div class="grid grid-cols-2 gap-2">
+        <button data-format="jpeg" type="button" class="format-btn active p-3 rounded-2xl border text-left transition">
+          <div class="text-xs font-bold">JPG (Disyorkan)</div>
+          <div class="text-[11px] opacity-75">Pantas utk TikTok & Threads</div>
+        </button>
+        <button data-format="png" type="button" class="format-btn p-3 rounded-2xl border text-left transition">
+          <div class="text-xs font-bold">PNG (HD Penuh)</div>
+          <div class="text-[11px] opacity-75">Kualiti tanpa mampatan</div>
+        </button>
+      </div>
+
+      <!-- Butang Muat Turun & Kongsi -->
+      <div class="flex flex-col gap-2.5 pt-1">
+        <button id="btn-download-final" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-paw-500 hover:bg-paw-400 active:scale-[0.98] text-surface-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+          </svg>
+          Muat Turun ke Galeri
+        </button>
+
+        <button id="btn-share-final" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-surface-800 hover:bg-surface-700 active:scale-[0.98] border border-surface-600 text-white font-semibold text-sm flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+          Kongsi Terus (Threads / TikTok)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: PANDUAN ELAK KENA FLAG (TIP PENYELAMAT KUCING)               -->
+  <!-- ===================================================================== -->
+  <div id="modal-tips" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-surface-900 border border-surface-700 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[88dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <span>🛡️</span> Tip Elak Kena Flag AI
+        </h3>
+        <button data-close-modal="modal-tips" type="button" class="p-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-300">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <div class="p-3.5 rounded-2xl bg-surface-800/80 border border-surface-700">
+          <div class="font-bold text-paw-400 mb-1">1. Guna "Kabur + Hitam Putih"</div>
+          <p class="text-slate-400 text-xs">AI moderasi TikTok & Threads amat sensitif terhadap tona <strong class="text-slate-200">merah pekat (darah)</strong> dan tekstur luka terbuka. Menukar bahagian luka kepada hitam putih sambil mengaburkannya jauh lebih berkesan daripada kabur biasa.</p>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-surface-800/80 border border-surface-700">
+          <div class="font-bold text-emerald-400 mb-1">2. Tulis Kapsyen Mesra Algoritma</div>
+          <p class="text-slate-400 text-xs mb-2">Selain gambar, kapsyen juga boleh menyebabkan hantaran disekat. Elakkan perkataan terlalu grafik:</p>
+          <div class="grid grid-cols-2 gap-2 text-[11px]">
+            <div class="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300">
+              <div class="font-bold mb-0.5">❌ Elakkan</div>
+              darah, parah, koyak, mati, berulat, terseksa
+            </div>
+            <div class="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
+              <div class="font-bold mb-0.5">✅ Gunakan</div>
+              perlukan rawatan vet, anak bulus kurang sihat, misi bantuan
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-surface-800/80 border border-surface-700">
+          <div class="font-bold text-sky-400 mb-1">3. Tambah Label Penafian</div>
+          <p class="text-slate-400 text-xs">Untuk hantaran Threads atau slaid gambar TikTok, gunakan slaid pertama dengan gambar kucing yang paling tenang atau letakkan label <strong class="text-slate-200">"Bahagian sensitif dikaburkan"</strong> menggunakan alat Label.</p>
+        </div>
+      </div>
+
+      <button data-close-modal="modal-tips" type="button" class="w-full py-3 rounded-2xl bg-paw-500 hover:bg-paw-400 text-surface-950 font-bold text-sm transition">
+        Faham, Terima Kasih!
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: PASANG APLIKASI (PWA INSTALL)                                -->
+  <!-- ===================================================================== -->
+  <div id="modal-install" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-surface-900 border border-surface-700 p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <span>📲</span> Pasang PawsSafe di Telefon
+        </h3>
+        <button data-close-modal="modal-install" type="button" class="p-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-300">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-400">
+        Pasang aplikasi ini ke skrin utama telefon anda supaya mudah dibuka bila-bila masa seperti aplikasi sebenar.
+      </p>
+
+      <!-- Butang Pasang Automatik (Jika disokong pelayar Chrome/Android) -->
+      <button id="btn-native-install" type="button" class="hidden w-full py-3.5 rounded-2xl bg-paw-500 hover:bg-paw-400 text-surface-950 font-bold text-sm transition">
+        Pasang Sekarang (1 Klik)
+      </button>
+
+      <!-- Panduan Manual iPhone & Android -->
+      <div class="space-y-2.5 text-xs text-slate-300">
+        <div class="p-3.5 rounded-2xl bg-surface-800 border border-surface-700">
+          <div class="font-bold text-white mb-1">🍎 Pengguna iPhone / iPad (Safari)</div>
+          <ol class="list-decimal list-inside space-y-1 text-slate-400">
+            <li>Tekan ikon <strong class="text-slate-200">Kongsi (Share)</strong> di bahagian bawah Safari.</li>
+            <li>Skrol ke bawah dan pilih <strong class="text-slate-200">Tambah ke Skrin Utama (Add to Home Screen)</strong>.</li>
+            <li>Tekan <strong class="text-slate-200">Tambah (Add)</strong>.</li>
+          </ol>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-surface-800 border border-surface-700">
+          <div class="font-bold text-white mb-1">🤖 Pengguna Android (Chrome)</div>
+          <ol class="list-decimal list-inside space-y-1 text-slate-400">
+            <li>Tekan ikon <strong class="text-slate-200">Menu 3 Titik (⋮)</strong> di penjuru atas kanan.</li>
+            <li>Pilih <strong class="text-slate-200">Pasang aplikasi</strong> atau <strong class="text-slate-200">Tambah ke skrin utama</strong>.</li>
+          </ol>
+        </div>
+      </div>
+
+      <button data-close-modal="modal-install" type="button" class="w-full py-3 rounded-2xl bg-surface-800 hover:bg-surface-700 text-slate-200 font-semibold text-sm border border-surface-700 transition">
+        Tutup
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: PENGESAHAN SET SEMULA (GANTI confirm())                      -->
+  <!-- ===================================================================== -->
+  <div id="modal-confirm-reset" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-3xl bg-surface-900 border border-surface-700 p-5 shadow-2xl space-y-4">
+      <h3 class="text-base font-bold text-white">Padam Semua Suntingan?</h3>
+      <p class="text-xs sm:text-sm text-slate-400">
+        Gambar akan dikembalikan kepada keadaan asal sebelum dikaburkan.
+      </p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button data-close-modal="modal-confirm-reset" type="button" class="py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 font-semibold text-sm border border-surface-700 transition">
+          Batal
+        </button>
+        <button id="btn-confirm-reset-yes" type="button" class="py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm transition">
+          Ya, Set Semula
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PEMBERITAHUAN TOAST (GANTI alert())                                   -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-[90vw] max-w-sm"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIK JAVASCRIPT APLIKASI PWA & ENJIN KANVAS                          -->
+  <!-- ===================================================================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      // =====================================================================
+      // 1. PENDAFTARAN MANIFEST PWA DINAMIK (SATU FAIL TANPA BASE64)
+      // =====================================================================
+      function initPWAManifest() {
+        try {
+          const svgIconUri = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23f59e0b'/%3E%3Cpath d='M256 76L112 140v104c0 98 62 189 144 216 82-27 144-118 144-216V140L256 76z' fill='%230f1115'/%3E%3Ccircle cx='208' cy='224' r='24' fill='%23fbbf24'/%3E%3Ccircle cx='304' cy='224' r='24' fill='%23fbbf24'/%3E%3Ccircle cx='176' cy='280' r='20' fill='%23fbbf24'/%3E%3Ccircle cx='336' cy='280' r='20' fill='%23fbbf24'/%3E%3Cpath d='M256 264c-32 0-56 25.6-56 52 0 20 16 32 36 32 9.6 0 16-3.2 20-6.4 4 3.2 10.4 6.4 20 6.4 20 0 36-12 36-32 0-26.4-24-52-56-52z' fill='%23fbbf24'/%3E%3C/svg%3E";
+          const manifest = {
+            name: 'PawsSafe — Editor Kabur Luka Kucing',
+            short_name: 'PawsSafe',
+            description: 'Kaburkan bahagian luka pada gambar kucing supaya mesra algoritma TikTok & Threads.',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#0b0d11',
+            theme_color: '#0f1115',
+            orientation: 'portrait-primary',
+            icons: [
+              { src: svgIconUri, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+              { src: svgIconUri, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+            ]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const manifestUrl = URL.createObjectURL(blob);
+          const link = document.createElement('link');
+          link.rel = 'manifest';
+          link.href = manifestUrl;
+          document.head.appendChild(link);
+        } catch (err) {
+          console.warn('Pendaftaran manifest PWA dilangkau:', err);
+        }
+      }
+
+      // Simpan event beforeinstallprompt untuk pemasangan Android/Chrome
+      let deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const nativeBtn = document.getElementById('btn-native-install');
+        if (nativeBtn) nativeBtn.classList.remove('hidden');
+      });
+
+      // =====================================================================
+      // 2. KEADAAN APLIKASI (STATE) & KANVAS LUAR SKRIN
+      // =====================================================================
+      const MAX_WORK_DIM = 1920; // Resolusi HD penuh (tajam untuk TikTok/Threads & laju di telefon)
+      const MAX_UNDO_STEPS = 20;
+
+      const state = {
+        hasImage: false,
+        width: 0,
+        height: 0,
+        tool: 'auto',         // 'auto' | 'brush' | 'oval' | 'eraser' | 'pan' | 'badge'
+        effect: 'blur-bw',    // 'blur-bw' | 'blur' | 'mosaic-bw' | 'mosaic' | 'anti-red'
+        brushSize: 42,        // Dalam piksel skrin/relatif
+        strength: 7,          // 2..10
+        badge: 'none',        // 'none' | 'ms' | 'en' | 'short'
+        exportFormat: 'jpeg', // 'jpeg' | 'png'
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        isComparing: false,
+
+        // Tetapan Mod Automatik Mesra Sosial Media
+        autoOnUpload: true,
+        autoPreset: 'smart',  // 'smart' | 'strict' | 'full-bw'
+        autoSensitivity: 6,   // 1..10
+        autoBadge: true,
+        autoUndoLocked: false,
+
+        // Status lukisan aktif
+        isDrawing: false,
+        isPanning: false,
+        lastPt: null,
+        ovalStart: null,
+        panStart: null,
+
+        // Sejarah Undo / Redo (menyimpan salinan kanvas)
+        undoStack: [],
+        redoStack: []
+      };
+
+      // Kanvas luar skrin untuk pemprosesan tanpa gangguan & kualiti tinggi
+      const origCanvas = document.createElement('canvas');       // Gambar asal yang bersih
+      const origCtx = origCanvas.getContext('2d', { willReadFrequently: true });
+
+      const committedCanvas = document.createElement('canvas');  // Keadaan suntingan semasa
+      const committedCtx = committedCanvas.getContext('2d');
+
+      const effectCanvas = document.createElement('canvas');     // Penimbal kesan kabur/mozek/B&W
+      const effectCtx = effectCanvas.getContext('2d', { willReadFrequently: true });
+
+      const strokeMaskCanvas = document.createElement('canvas'); // Topeng lembut bagi satu sapuan aktif
+      const strokeMaskCtx = strokeMaskCanvas.getContext('2d');
+
+      const tempCompCanvas = document.createElement('canvas');   // Kanvas komposit sementara
+      const tempCompCtx = tempCompCanvas.getContext('2d');
+
+      // Rujukan Elemen DOM
+      const el = {
+        fileInput: document.getElementById('file-input'),
+        emptyState: document.getElementById('empty-state'),
+        editorState: document.getElementById('editor-state'),
+        dropzone: document.getElementById('dropzone'),
+        viewport: document.getElementById('canvas-viewport'),
+        transformLayer: document.getElementById('canvas-transform-layer'),
+        canvas: document.getElementById('editor-canvas'),
+        brushCursor: document.getElementById('brush-cursor'),
+        statusPillText: document.getElementById('status-pill-text'),
+
+        btnPickPhoto: document.getElementById('btn-pick-photo'),
+        btnLoadDemo: document.getElementById('btn-load-demo'),
+        btnChangePhoto: document.getElementById('btn-change-photo'),
+        btnExportOpen: document.getElementById('btn-export-open'),
+        btnUndo: document.getElementById('btn-undo'),
+        btnRedo: document.getElementById('btn-redo'),
+        btnReset: document.getElementById('btn-reset'),
+        btnCompare: document.getElementById('btn-compare'),
+        btnZoomIn: document.getElementById('btn-zoom-in'),
+        btnZoomOut: document.getElementById('btn-zoom-out'),
+        btnZoomReset: document.getElementById('btn-zoom-reset'),
+
+        toggleAutoUpload: document.getElementById('toggle-auto-upload'),
+        safetyDot: document.getElementById('safety-dot'),
+        safetyTitle: document.getElementById('safety-title'),
+        safetyScorePill: document.getElementById('safety-score-pill'),
+        safetyDesc: document.getElementById('safety-desc'),
+        btnQuickAuto: document.getElementById('btn-quick-auto'),
+        autoPanel: document.getElementById('auto-panel'),
+        sliderAutoSens: document.getElementById('slider-auto-sens'),
+        labelAutoSens: document.getElementById('label-auto-sens'),
+        btnAutoBadgeToggle: document.getElementById('btn-auto-badge-toggle'),
+        labelAutoBadgeState: document.getElementById('label-auto-badge-state'),
+        btnRerunAuto: document.getElementById('btn-rerun-auto'),
+
+        btnTips: document.getElementById('btn-tips'),
+        btnInstall: document.getElementById('btn-install'),
+        btnNativeInstall: document.getElementById('btn-native-install'),
+
+        sliderBrushSize: document.getElementById('slider-brush-size'),
+        labelBrushSize: document.getElementById('label-brush-size'),
+        brushDotPreview: document.getElementById('brush-dot-preview'),
+        sliderStrength: document.getElementById('slider-strength'),
+        labelStrength: document.getElementById('label-strength'),
+        strengthBadge: document.getElementById('strength-badge'),
+
+        slidersPanel: document.getElementById('sliders-panel'),
+        brushSizeGroup: document.getElementById('brush-size-group'),
+        strengthGroup: document.getElementById('strength-group'),
+        effectStylesRow: document.getElementById('effect-styles-row'),
+        badgeOptionsRow: document.getElementById('badge-options-row'),
+
+        exportPreviewCanvas: document.getElementById('export-preview-canvas'),
+        btnDownloadFinal: document.getElementById('btn-download-final'),
+        btnShareFinal: document.getElementById('btn-share-final'),
+        btnConfirmResetYes: document.getElementById('btn-confirm-reset-yes'),
+        toastContainer: document.getElementById('toast-container')
+      };
+
+      const displayCtx = el.canvas.getContext('2d');
+
+      // =====================================================================
+      // 3. SISTEM NOTIFIKASI TOAST & MODAL (TIADA alert() / confirm())
+      // =====================================================================
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const colors = {
+          info: 'bg-surface-800 border-surface-600 text-slate-100',
+          success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+          warn: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
+          error: 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+        };
+        toast.className = `px-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium shadow-2xl backdrop-blur-md transition-all duration-300 opacity-0 translate-y-2 text-center ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove('opacity-0', 'translate-y-2');
+        });
+
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 2800);
+      }
+
+      function openModal(id) {
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // =====================================================================
+      // 4. ENJIN KESAN KABUR, MOZEK, HITAM PUTIH & ANTI-MERAH
+      //    Direka supaya 100% serasi dengan iOS Safari, Android & Desktop
+      // =====================================================================
+
+      /**
+       * Menjalankan algoritma box blur dua laluan (mendatar + menegak)
+       * pada penimbal ImageData bersaiz kecil untuk hasil Gaussian yang licin.
+       */
+      function boxBlurImageData(imgData, radius) {
+        const { data, width, height } = imgData;
+        if (radius < 1) return imgData;
+
+        const copy = new Uint8ClampedArray(data);
+        const div = radius * 2 + 1;
+
+        // Laluan 1: Mendatar
+        for (let y = 0; y < height; y++) {
+          let r = 0, g = 0, b = 0;
+          const rowOffset = y * width;
+
+          for (let i = -radius; i <= radius; i++) {
+            const x = Math.min(width - 1, Math.max(0, i));
+            const idx = (rowOffset + x) * 4;
+            r += data[idx];
+            g += data[idx + 1];
+            b += data[idx + 2];
+          }
+
+          for (let x = 0; x < width; x++) {
+            const outIdx = (rowOffset + x) * 4;
+            copy[outIdx] = r / div;
+            copy[outIdx + 1] = g / div;
+            copy[outIdx + 2] = b / div;
+            copy[outIdx + 3] = 255;
+
+            const prevX = Math.max(0, x - radius);
+            const nextX = Math.min(width - 1, x + radius + 1);
+            const pIdx = (rowOffset + prevX) * 4;
+            const nIdx = (rowOffset + nextX) * 4;
+
+            r += data[nIdx] - data[pIdx];
+            g += data[nIdx + 1] - data[pIdx + 1];
+            b += data[nIdx + 2] - data[pIdx + 2];
+          }
+        }
+
+        // Laluan 2: Menegak
+        for (let x = 0; x < width; x++) {
+          let r = 0, g = 0, b = 0;
+
+          for (let i = -radius; i <= radius; i++) {
+            const y = Math.min(height - 1, Math.max(0, i));
+            const idx = (y * width + x) * 4;
+            r += copy[idx];
+            g += copy[idx + 1];
+            b += copy[idx + 2];
+          }
+
+          for (let y = 0; y < height; y++) {
+            const outIdx = (y * width + x) * 4;
+            data[outIdx] = r / div;
+            data[outIdx + 1] = g / div;
+            data[outIdx + 2] = b / div;
+            data[outIdx + 3] = 255;
+
+            const prevY = Math.max(0, y - radius);
+            const nextY = Math.min(height - 1, y + radius + 1);
+            const pIdx = (prevY * width + x) * 4;
+            const nIdx = (nextY * width + x) * 4;
+
+            r += copy[nIdx] - copy[pIdx];
+            g += copy[nIdx + 1] - copy[pIdx + 1];
+            b += copy[nIdx + 2] - copy[pIdx + 2];
+          }
+        }
+        return imgData;
+      }
+
+      /**
+       * Menukar warna ImageData kepada hitam putih lembut atau neutralisasi merah (anti-darah).
+       */
+      function applyColorFilter(imgData, mode) {
+        const d = imgData.data;
+        if (mode === 'grayscale') {
+          for (let i = 0; i < d.length; i += 4) {
+            // Luminans standard + sedikit pelembutan kontras supaya kawasan gelap tidak terlalu ketara
+            const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            const softGray = gray * 0.88 + 20;
+            d[i] = softGray;
+            d[i + 1] = softGray;
+            d[i + 2] = softGray;
+          }
+        } else if (mode === 'anti-red') {
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            // Kesan dominasi merah berbanding hijau & biru
+            const maxGB = Math.max(g, b);
+            if (r > maxGB) {
+              const redness = Math.min(1, (r - maxGB) / 70);
+              const neutral = (r * 0.25 + g * 0.45 + b * 0.30) * 0.92 + 14;
+              // Campurkan tona merah menjadi kelabu neutral yang lembut
+              d[i] = r * (1 - redness) + neutral * redness;
+              d[i + 1] = g * (1 - redness * 0.7) + neutral * (redness * 0.7);
+              d[i + 2] = b * (1 - redness * 0.7) + neutral * (redness * 0.7);
+            }
+          }
+        }
+        return imgData;
+      }
+
+      /**
+       * Menjana penimbal kesan penuh berdasarkan jenis kesan & tahap kekuatan semasa.
+       */
+      function rebuildEffectCanvas() {
+        if (!state.hasImage) return;
+        const w = state.width;
+        const h = state.height;
+        effectCanvas.width = w;
+        effectCanvas.height = h;
+
+        const maxDim = Math.max(w, h);
+        const s = state.strength; // 2..10
+
+        if (state.effect === 'mosaic' || state.effect === 'mosaic-bw') {
+          // Saiz blok mozek berkadar dengan dimensi gambar
+          const blockSize = Math.max(5, Math.round((maxDim / 155) * (s * 1.15)));
+          const sw = Math.max(10, Math.round(w / blockSize));
+          const sh = Math.max(10, Math.round(h / blockSize));
+
+          const small = document.createElement('canvas');
+          small.width = sw;
+          small.height = sh;
+          const sCtx = small.getContext('2d', { willReadFrequently: true });
+          sCtx.imageSmoothingEnabled = true;
+          sCtx.drawImage(origCanvas, 0, 0, sw, sh);
+
+          if (state.effect === 'mosaic-bw') {
+            const imgData = sCtx.getImageData(0, 0, sw, sh);
+            applyColorFilter(imgData, 'grayscale');
+            sCtx.putImageData(imgData, 0, 0);
+          }
+
+          effectCtx.imageSmoothingEnabled = false;
+          effectCtx.clearRect(0, 0, w, h);
+          effectCtx.drawImage(small, 0, 0, sw, sh, 0, 0, w, h);
+          return;
+        }
+
+        // Mod Kabur Halus / Kabur + B&W / Anti-Merah + Kabur
+        // Gunakan skala piramid berperingkat + box blur 2 laluan untuk kabur Gaussian berkualiti tinggi
+        const targetMax = Math.max(48, Math.round(280 - (s * 21)));
+        const scale = Math.min(0.5, targetMax / maxDim);
+        const sw = Math.max(24, Math.round(w * scale));
+        const sh = Math.max(24, Math.round(h * scale));
+
+        // Pengecilan berperingkat bagi mengelakkan kesan bergerigi
+        let curCanvas = origCanvas;
+        let cw = w;
+        let ch = h;
+        const stepCanvas = document.createElement('canvas');
+        const stepCtx = stepCanvas.getContext('2d', { willReadFrequently: true });
+
+        while (cw * 0.5 > sw && ch * 0.5 > sh) {
+          cw = Math.max(sw, Math.round(cw * 0.5));
+          ch = Math.max(sh, Math.round(ch * 0.5));
+          stepCanvas.width = cw;
+          stepCanvas.height = ch;
+          stepCtx.imageSmoothingEnabled = true;
+          stepCtx.imageSmoothingQuality = 'high';
+          stepCtx.drawImage(curCanvas, 0, 0, cw, ch);
+
+          // Salin ke penimbal tetap bagi iterasi seterusnya
+          const nextBuf = document.createElement('canvas');
+          nextBuf.width = cw;
+          nextBuf.height = ch;
+          nextBuf.getContext('2d').drawImage(stepCanvas, 0, 0);
+          curCanvas = nextBuf;
+        }
+
+        const small = document.createElement('canvas');
+        small.width = sw;
+        small.height = sh;
+        const sCtx = small.getContext('2d', { willReadFrequently: true });
+        sCtx.imageSmoothingEnabled = true;
+        sCtx.imageSmoothingQuality = 'high';
+        sCtx.drawImage(curCanvas, 0, 0, sw, sh);
+
+        // Terapkan penapis warna dan 2 laluan box blur
+        const imgData = sCtx.getImageData(0, 0, sw, sh);
+        if (state.effect === 'blur-bw') {
+          applyColorFilter(imgData, 'grayscale');
+        } else if (state.effect === 'anti-red') {
+          applyColorFilter(imgData, 'anti-red');
+        }
+
+        const blurRadius = Math.max(2, Math.round(s * 0.55));
+        boxBlurImageData(imgData, blurRadius);
+        boxBlurImageData(imgData, Math.max(1, Math.floor(blurRadius * 0.7)));
+        sCtx.putImageData(imgData, 0, 0);
+
+        // Pembesaran semula secara licin ke saiz penuh
+        effectCtx.imageSmoothingEnabled = true;
+        effectCtx.imageSmoothingQuality = 'high';
+        effectCtx.clearRect(0, 0, w, h);
+        effectCtx.drawImage(small, 0, 0, sw, sh, 0, 0, w, h);
+      }
+
+      // =====================================================================
+      // 5. MUAT NAIK GAMBAR & PENJANA GAMBAR DEMO LUAR TALIAN
+      // =====================================================================
+      function loadCanvasFromSource(source, srcW, srcH) {
+        // Kira saiz optimum (had 1920px pada sisi terpanjang)
+        let w = srcW;
+        let h = srcH;
+        if (w > MAX_WORK_DIM || h > MAX_WORK_DIM) {
+          const ratio = Math.min(MAX_WORK_DIM / w, MAX_WORK_DIM / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+
+        state.width = w;
+        state.height = h;
+        state.hasImage = true;
+        state.zoom = 1;
+        state.panX = 0;
+        state.panY = 0;
+        state.undoStack = [];
+        state.redoStack = [];
+        state.badge = 'none';
+        state.autoUndoLocked = false;
+
+        // Tetapkan dimensi semua kanvas
+        [origCanvas, committedCanvas, effectCanvas, strokeMaskCanvas, tempCompCanvas, el.canvas].forEach((c) => {
+          c.width = w;
+          c.height = h;
+        });
+
+        origCtx.clearRect(0, 0, w, h);
+        origCtx.drawImage(source, 0, 0, w, h);
+
+        committedCtx.clearRect(0, 0, w, h);
+        committedCtx.drawImage(origCanvas, 0, 0);
+
+        // Jana kesan awal & kemas kini UI
+        rebuildEffectCanvas();
+        el.emptyState.classList.add('hidden');
+        el.editorState.classList.remove('hidden');
+        el.btnExportOpen.disabled = false;
+
+        updateTransformCSS();
+        updateUndoRedoUI();
+        updateBadgeChipsUI();
+        updateAutoPresetUI();
+
+        // Jalankan mod automatik secara langsung jika suis Auto aktif
+        if (state.autoOnUpload) {
+          state.tool = 'auto';
+          updateToolUI();
+          runAutoSafeMode({ recordUndo: true, silent: true });
+        } else {
+          state.tool = 'brush';
+          updateToolUI();
+          renderDisplay();
+          analyzeSafetyScore();
+        }
+      }
+
+      function handleImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Sila pilih fail gambar yang sah (JPG, PNG, WEBP).', 'error');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            loadCanvasFromSource(img, img.naturalWidth, img.naturalHeight);
+            if (state.autoOnUpload) {
+              showToast('Auto Selamat selesai! Tahan "Banding" untuk lihat perbezaan.', 'success');
+            } else {
+              showToast('Gambar sedia! Sapu pada kawasan luka atau tekan "Auto Selamat".', 'success');
+            }
+          };
+          img.onerror = () => {
+            showToast('Gagal membuka gambar tersebut. Cuba gambar lain.', 'error');
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      /**
+       * Melukis gambar ilustrasi kucing comel dengan simulasi kesan luka merah
+       * di atas kanvas secara prosedural supaya pengguna boleh menguji aplikasi serta-merta.
+       */
+      function loadDemoCatImage() {
+        const demo = document.createElement('canvas');
+        demo.width = 960;
+        demo.height = 1080;
+        const ctx = demo.getContext('2d');
+
+        // Latar belakang lembut (lantai/selimut hangat)
+        const bgGrad = ctx.createLinearGradient(0, 0, 960, 1080);
+        bgGrad.addColorStop(0, '#334155');
+        bgGrad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 960, 1080);
+
+        // Corak selimut lembut
+        ctx.fillStyle = 'rgba(255,255,255,0.04)';
+        for (let i = 0; i < 12; i++) {
+          ctx.fillRect(0, i * 95, 960, 26);
+        }
+
+        // Badan kucing (warna kelabu lembut / tabby)
+        ctx.fillStyle = '#d6cfc7';
+        ctx.beginPath();
+        ctx.ellipse(480, 770, 270, 240, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kaki hadapan
+        ctx.fillStyle = '#e7e2dc';
+        ctx.beginPath();
+        ctx.ellipse(370, 920, 72, 110, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(590, 920, 72, 110, -0.12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Telinga kiri & kanan
+        ctx.fillStyle = '#c4bbb0';
+        ctx.beginPath();
+        ctx.moveTo(270, 390);
+        ctx.lineTo(245, 195);
+        ctx.lineTo(415, 300);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(690, 390);
+        ctx.lineTo(715, 195);
+        ctx.lineTo(545, 300);
+        ctx.closePath();
+        ctx.fill();
+
+        // Bahagian dalam telinga
+        ctx.fillStyle = '#e5a4a4';
+        ctx.beginPath();
+        ctx.moveTo(285, 365);
+        ctx.lineTo(272, 238);
+        ctx.lineTo(385, 308);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(675, 365);
+        ctx.lineTo(688, 238);
+        ctx.lineTo(575, 308);
+        ctx.closePath();
+        ctx.fill();
+
+        // Kepala kucing
+        ctx.fillStyle = '#ded8d0';
+        ctx.beginPath();
+        ctx.ellipse(480, 445, 225, 195, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Belang dahi comel
+        ctx.strokeStyle = '#9c9286';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        [-38, 0, 38].forEach((dx) => {
+          ctx.beginPath();
+          ctx.moveTo(480 + dx, 275);
+          ctx.lineTo(480 + dx * 0.7, 335);
+          ctx.stroke();
+        });
+
+        // Mata kucing besar & ekspresif
+        [390, 570].forEach((ex) => {
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.ellipse(ex, 435, 36, 40, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Kilauan mata
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ex - 11, 420, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(ex + 10, 448, 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Hidung & mulut
+        ctx.fillStyle = '#d98a8a';
+        ctx.beginPath();
+        ctx.moveTo(462, 488);
+        ctx.lineTo(498, 488);
+        ctx.lineTo(480, 508);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#645c54';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(462, 514, 18, 0, Math.PI * 0.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(498, 514, 18, Math.PI * 0.15, Math.PI);
+        ctx.stroke();
+
+        // Misai
+        ctx.strokeStyle = '#a89f96';
+        ctx.lineWidth = 4;
+        [-1, 1].forEach((dir) => {
+          [-18, 0, 18].forEach((dy) => {
+            ctx.beginPath();
+            ctx.moveTo(480 + dir * 95, 498 + dy);
+            ctx.lineTo(480 + dir * 235, 485 + dy * 1.6);
+            ctx.stroke();
+          });
+        });
+
+        // SIMULASI KAWASAN LUKA MERAH (pada kaki kanan kucing untuk ujian alat kabur & auto-merah)
+        ctx.save();
+        const woundGrad = ctx.createRadialGradient(585, 865, 8, 585, 865, 58);
+        woundGrad.addColorStop(0, '#7f1d1d');
+        woundGrad.addColorStop(0.55, '#dc2626');
+        woundGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        ctx.fillStyle = woundGrad;
+        ctx.beginPath();
+        ctx.ellipse(585, 865, 62, 46, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sedikit tanda merah simulasi kecil di bahu
+        const woundGrad2 = ctx.createRadialGradient(345, 675, 5, 345, 675, 36);
+        woundGrad2.addColorStop(0, '#991b1b');
+        woundGrad2.addColorStop(0.6, '#ef4444');
+        woundGrad2.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = woundGrad2;
+        ctx.beginPath();
+        ctx.ellipse(345, 675, 38, 28, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Label kecil penunjuk demo
+        ctx.fillStyle = 'rgba(15, 17, 21, 0.72)';
+        ctx.beginPath();
+        ctx.roundRect(28, 28, 345, 54, 16);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '600 22px Inter, sans-serif';
+        ctx.fillText('GAMBAR DEMO — Cuba kaburkan tanda merah', 46, 62);
+
+        loadCanvasFromSource(demo, demo.width, demo.height);
+        if (state.autoOnUpload) {
+          showToast('Demo siap diproses secara automatik! Cuba tukar preset atau tahan "Banding".', 'success');
+        } else {
+          showToast('Gambar demo dimuatkan! Tekan "Auto Selamat" atau sapu jari pada tanda merah.', 'info');
+        }
+      }
+
+      // =====================================================================
+      // 6. SEJARAH UNDO / REDO
+      // =====================================================================
+      function pushUndoSnapshot() {
+        const snap = document.createElement('canvas');
+        snap.width = state.width;
+        snap.height = state.height;
+        snap.getContext('2d').drawImage(committedCanvas, 0, 0);
+        state.undoStack.push(snap);
+        if (state.undoStack.length > MAX_UNDO_STEPS) {
+          state.undoStack.shift();
+        }
+        state.redoStack = [];
+        updateUndoRedoUI();
+      }
+
+      function performUndo() {
+        if (state.undoStack.length === 0) return;
+        state.autoUndoLocked = false;
+        const currentSnap = document.createElement('canvas');
+        currentSnap.width = state.width;
+        currentSnap.height = state.height;
+        currentSnap.getContext('2d').drawImage(committedCanvas, 0, 0);
+        state.redoStack.push(currentSnap);
+
+        const prevSnap = state.undoStack.pop();
+        committedCtx.clearRect(0, 0, state.width, state.height);
+        committedCtx.drawImage(prevSnap, 0, 0);
+        updateUndoRedoUI();
+        renderDisplay();
+        analyzeSafetyScore();
+      }
+
+      function performRedo() {
+        if (state.redoStack.length === 0) return;
+        state.autoUndoLocked = false;
+        const currentSnap = document.createElement('canvas');
+        currentSnap.width = state.width;
+        currentSnap.height = state.height;
+        currentSnap.getContext('2d').drawImage(committedCanvas, 0, 0);
+        state.undoStack.push(currentSnap);
+
+        const nextSnap = state.redoStack.pop();
+        committedCtx.clearRect(0, 0, state.width, state.height);
+        committedCtx.drawImage(nextSnap, 0, 0);
+        updateUndoRedoUI();
+        renderDisplay();
+        analyzeSafetyScore();
+      }
+
+      // =====================================================================
+      // 6. SEJARAH UNDO / REDO
+      // =====================================================================
+      function pushUndoSnapshot() {
+        const snap = document.createElement('canvas');
+        snap.width = state.width;
+        snap.height = state.height;
+        snap.getContext('2d').drawImage(committedCanvas, 0, 0);
+        state.undoStack.push(snap);
+        if (state.undoStack.length > MAX_UNDO_STEPS) {
+          state.undoStack.shift();
+        }
+        state.redoStack = [];
+        updateUndoRedoUI();
+      }
+
+      function performUndo() {
+        if (state.undoStack.length === 0) return;
+        const currentSnap = document.createElement('canvas');
+        currentSnap.width = state.width;
+        currentSnap.height = state.height;
+        currentSnap.getContext('2d').drawImage(committedCanvas, 0, 0);
+        state.redoStack.push(currentSnap);
+
+        const prevSnap = state.undoStack.pop();
+        committedCtx.clearRect(0, 0, state.width, state.height);
+        committedCtx.drawImage(prevSnap, 0, 0);
+        updateUndoRedoUI();
+        renderDisplay();
+      }
+
+      function performRedo() {
+        if (state.redoStack.length === 0) return;
+        const currentSnap = document.createElement('canvas');
+        currentSnap.width = state.width;
+        currentSnap.height = state.height;
+        currentSnap.getContext('2d').drawImage(committedCanvas, 0, 0);
+        state.undoStack.push(currentSnap);
+
+        const nextSnap = state.redoStack.pop();
+        committedCtx.clearRect(0, 0, state.width, state.height);
+        committedCtx.drawImage(nextSnap, 0, 0);
+        updateUndoRedoUI();
+        renderDisplay();
+      }
+
+      function updateUndoRedoUI() {
+        el.btnUndo.disabled = state.undoStack.length === 0;
+        el.btnRedo.disabled = state.redoStack.length === 0;
+      }
+
+      // =====================================================================
+      // 7. PAPARAN KANVAS & LABEL PENAFIAN (BADGE)
+      // =====================================================================
+      function drawBadgeOverlay(ctx, w, h, badgeKey) {
+        if (badgeKey === 'none') return;
+
+        const texts = {
+          ms: '⚠️ Bahagian sensitif dikaburkan • Bantuan Kucing',
+          en: '🐾 Cat Rescue • Sensitive Area Blurred',
+          short: '⚠️ Dikaburkan (Mesra Penonton)'
+        };
+        const text = texts[badgeKey];
+        if (!text) return;
+
+        const fontSize = Math.max(16, Math.round(Math.min(w, h) * 0.032));
+        ctx.save();
+        ctx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
+        const metrics = ctx.measureText(text);
+        const padX = fontSize * 0.9;
+        const padY = fontSize * 0.55;
+        const pillW = Math.min(w - fontSize * 1.4, metrics.width + padX * 2);
+        const pillH = fontSize + padY * 2;
+        const x = (w - pillW) / 2;
+        const y = h - pillH - Math.max(16, h * 0.03);
+
+        // Latar belakang kapsul gelap lut sinar
+        ctx.fillStyle = 'rgba(15, 17, 21, 0.80)';
+        ctx.beginPath();
+        ctx.roundRect(x, y, pillW, pillH, pillH / 2);
+        ctx.fill();
+
+        // Garis tepi halus
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.lineWidth = Math.max(1.5, fontSize * 0.08);
+        ctx.stroke();
+
+        // Teks penafian
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, w / 2, y + pillH / 2 + 1, pillW - padX * 1.2);
+        ctx.restore();
+      }
+
+      /**
+       * Melukis paparan utama (termasuk sapuan aktif atau perbandingan asal).
+       */
+      function renderDisplay(includeActiveStroke = false) {
+        if (!state.hasImage) return;
+        const w = state.width;
+        const h = state.height;
+
+        displayCtx.clearRect(0, 0, w, h);
+
+        if (state.isComparing) {
+          displayCtx.drawImage(origCanvas, 0, 0);
+          return;
+        }
+
+        // 1. Lukis keadaan gambar yang sudah disahkan
+        displayCtx.drawImage(committedCanvas, 0, 0);
+
+        // 2. Jika sedang melukis sapuan berus/bujur/pemadam, gabungkan topeng aktif
+        if (includeActiveStroke) {
+          tempCompCtx.clearRect(0, 0, w, h);
+          tempCompCtx.globalCompositeOperation = 'source-over';
+          tempCompCtx.drawImage(strokeMaskCanvas, 0, 0);
+          tempCompCtx.globalCompositeOperation = 'source-in';
+
+          // Pemadam mengembalikan gambar asal; berus/bujur menyapu lapisan kesan
+          const sourceLayer = state.tool === 'eraser' ? origCanvas : effectCanvas;
+          tempCompCtx.drawImage(sourceLayer, 0, 0);
+          tempCompCtx.globalCompositeOperation = 'source-over';
+
+          displayCtx.drawImage(tempCompCanvas, 0, 0);
+        }
+
+        // 3. Lukis label penafian (jika aktif)
+        drawBadgeOverlay(displayCtx, w, h, state.badge);
+      }
+
+      // =====================================================================
+      // 8. INTERAKSI LUKISAN (BERUS LEMBUT, BUJUR, PEMADAM & ZUM/GERAK)
+      // =====================================================================
+
+      /**
+       * Menukar koordinat skrin (clientX, clientY) kepada koordinat tepat piksel kanvas.
+       */
+      function getCanvasPoint(clientX, clientY) {
+        const rect = el.canvas.getBoundingClientRect();
+        const scaleX = state.width / rect.width;
+        const scaleY = state.height / rect.height;
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY,
+          radiusScale: (scaleX + scaleY) / 2
+        };
+      }
+
+      /**
+       * Mengecap bulatan berus bertepi lembut (feathered) pada topeng sapuan.
+       */
+      function stampSoftCircle(ctx, x, y, radius) {
+        const grad = ctx.createRadialGradient(x, y, radius * 0.52, x, y, radius);
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      /**
+       * Melukis laluan lancar antara dua titik supaya tiada jurang semasa seretan pantas.
+       */
+      function drawBrushSegment(p1, p2, radius) {
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy);
+        const step = Math.max(2, radius * 0.22);
+        const steps = Math.max(1, Math.ceil(dist / step));
+
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          stampSoftCircle(strokeMaskCtx, p1.x + dx * t, p1.y + dy * t, radius);
+        }
+      }
+
+      /**
+       * Melukis bentuk bujur lembut berdasarkan titik mula & titik akhir seretan.
+       */
+      function drawSoftOvalMask(p1, p2) {
+        strokeMaskCtx.clearRect(0, 0, state.width, state.height);
+        const cx = (p1.x + p2.x) / 2;
+        const cy = (p1.y + p2.y) / 2;
+        const rx = Math.max(8, Math.abs(p2.x - p1.x) / 2);
+        const ry = Math.max(8, Math.abs(p2.y - p1.y) / 2);
+
+        strokeMaskCtx.save();
+        strokeMaskCtx.translate(cx, cy);
+        strokeMaskCtx.scale(rx, ry);
+        const grad = strokeMaskCtx.createRadialGradient(0, 0, 0.62, 0, 0, 1);
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        strokeMaskCtx.fillStyle = grad;
+        strokeMaskCtx.beginPath();
+        strokeMaskCtx.arc(0, 0, 1, 0, Math.PI * 2);
+        strokeMaskCtx.fill();
+        strokeMaskCtx.restore();
+      }
+
+      function updateTransformCSS() {
+        el.transformLayer.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+        el.btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      // Acara Pointer untuk sentuhan jari & tetikus
+      el.viewport.addEventListener('pointerdown', (e) => {
+        if (!state.hasImage) return;
+        e.preventDefault();
+        el.viewport.setPointerCapture(e.pointerId);
+
+        if (state.tool === 'pan' || state.tool === 'badge' || state.tool === 'auto') {
+          state.isPanning = true;
+          state.panStart = { x: e.clientX - state.panX, y: e.clientY - state.panY };
+          return;
+        }
+
+        // Mula melukis (Berus, Bujur, Pemadam)
+        const pt = getCanvasPoint(e.clientX, e.clientY);
+        state.isDrawing = true;
+        strokeMaskCtx.clearRect(0, 0, state.width, state.height);
+
+        if (state.tool === 'brush' || state.tool === 'eraser') {
+          state.lastPt = pt;
+          const canvasRadius = (state.brushSize / 2) * pt.radiusScale;
+          stampSoftCircle(strokeMaskCtx, pt.x, pt.y, canvasRadius);
+          renderDisplay(true);
+        } else if (state.tool === 'oval') {
+          state.ovalStart = pt;
+          drawSoftOvalMask(pt, pt);
+          renderDisplay(true);
+        }
+      });
+
+      el.viewport.addEventListener('pointermove', (e) => {
+        if (!state.hasImage) return;
+
+        // Kemas kini pratonton bulatan kursor untuk tetikus/sentuhan aktif
+        if ((state.tool === 'brush' || state.tool === 'eraser') && (e.pointerType === 'mouse' || state.isDrawing)) {
+          el.brushCursor.classList.remove('hidden');
+          el.brushCursor.style.left = `${e.clientX}px`;
+          el.brushCursor.style.top = `${e.clientY}px`;
+          const visualSize = state.brushSize;
+          el.brushCursor.style.width = `${visualSize}px`;
+          el.brushCursor.style.height = `${visualSize}px`;
+        } else {
+          el.brushCursor.classList.add('hidden');
+        }
+
+        if (state.isPanning && state.panStart) {
+          state.panX = e.clientX - state.panStart.x;
+          state.panY = e.clientY - state.panStart.y;
+          updateTransformCSS();
+          return;
+        }
+
+        if (!state.isDrawing) return;
+        e.preventDefault();
+
+        const pt = getCanvasPoint(e.clientX, e.clientY);
+
+        if (state.tool === 'brush' || state.tool === 'eraser') {
+          const canvasRadius = (state.brushSize / 2) * pt.radiusScale;
+          drawBrushSegment(state.lastPt, pt, canvasRadius);
+          state.lastPt = pt;
+          renderDisplay(true);
+        } else if (state.tool === 'oval' && state.ovalStart) {
+          drawSoftOvalMask(state.ovalStart, pt);
+          renderDisplay(true);
+        }
+      });
+
+      function finishPointerAction() {
+        if (state.isPanning) {
+          state.isPanning = false;
+          state.panStart = null;
+        }
+        if (state.isDrawing) {
+          state.isDrawing = false;
+          state.lastPt = null;
+          state.ovalStart = null;
+          state.autoUndoLocked = false;
+
+          // Simpan snapshot Undo sebelum mengesahkan sapuan ke committedCanvas
+          pushUndoSnapshot();
+
+          tempCompCtx.clearRect(0, 0, state.width, state.height);
+          tempCompCtx.globalCompositeOperation = 'source-over';
+          tempCompCtx.drawImage(strokeMaskCanvas, 0, 0);
+          tempCompCtx.globalCompositeOperation = 'source-in';
+          tempCompCtx.drawImage(state.tool === 'eraser' ? origCanvas : effectCanvas, 0, 0);
+          tempCompCtx.globalCompositeOperation = 'source-over';
+
+          committedCtx.drawImage(tempCompCanvas, 0, 0);
+          strokeMaskCtx.clearRect(0, 0, state.width, state.height);
+          renderDisplay(false);
+          analyzeSafetyScore();
+        }
+      }
+
+      el.viewport.addEventListener('pointerup', finishPointerAction);
+      el.viewport.addEventListener('pointercancel', finishPointerAction);
+      el.viewport.addEventListener('pointerleave', () => {
+        el.brushCursor.classList.add('hidden');
+      });
+
+      // =====================================================================
+      // 9. ENJIN AUTOMATIK MESRA SOSIAL MEDIA & METER RISIKO AI
+      // =====================================================================
+
+      /**
+       * Menukar RGB (0..1) kepada Hue (0..360), Saturation (0..1), Value (0..1).
+       */
+      function rgbToHsv(r, g, b) {
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const delta = max - min;
+        let hue = 0;
+        if (delta !== 0) {
+          if (max === r) {
+            hue = 60 * (((g - b) / delta) % 6);
+          } else if (max === g) {
+            hue = 60 * ((b - r) / delta + 2);
+          } else {
+            hue = 60 * ((r - g) / delta + 4);
+          }
+          if (hue < 0) hue += 360;
+        }
+        const sat = max === 0 ? 0 : delta / max;
+        return { h: hue, s: sat, v: max };
+      }
+
+      /**
+       * Mengukur tahap risiko gambar semasa (committedCanvas) terhadap
+       * pengesanan AI TikTok & Threads (berdasarkan kelompok tona darah/merah pekat).
+       */
+      function analyzeSafetyScore() {
+        if (!state.hasImage) return;
+
+        const maxScan = 220;
+        const scale = Math.min(1, maxScan / Math.max(state.width, state.height));
+        const sw = Math.max(24, Math.round(state.width * scale));
+        const sh = Math.max(24, Math.round(state.height * scale));
+
+        const scan = document.createElement('canvas');
+        scan.width = sw;
+        scan.height = sh;
+        const sCtx = scan.getContext('2d', { willReadFrequently: true });
+        sCtx.drawImage(committedCanvas, 0, 0, sw, sh);
+
+        const d = sCtx.getImageData(0, 0, sw, sh).data;
+        const totalPx = sw * sh;
+        let redFlags = 0;
+        let severeFlags = 0;
+
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i] / 255;
+          const g = d[i + 1] / 255;
+          const b = d[i + 2] / 255;
+          const { h, s, v } = rgbToHsv(r, g, b);
+
+          const isCrimson = (h <= 14 || h >= 338);
+          if (isCrimson && s >= 0.42 && v >= 0.14 && (r - g > 0.16) && (r - b > 0.14)) {
+            redFlags++;
+            if (s >= 0.58 && (r - g > 0.26)) severeFlags++;
+          }
+        }
+
+        const redRatio = redFlags / totalPx;
+        const severeRatio = severeFlags / totalPx;
+
+        // Kira skor mesra AI (0..100%)
+        let penalty = (redRatio * 950) + (severeRatio * 1400);
+        if (state.badge !== 'none') penalty = Math.max(0, penalty - 4);
+        const score = Math.max(12, Math.min(99, Math.round(99 - penalty)));
+
+        el.safetyScorePill.textContent = `${score}% Selamat`;
+
+        if (score >= 85) {
+          el.safetyDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.7)]';
+          el.safetyTitle.className = 'text-xs font-bold text-emerald-300';
+          el.safetyTitle.textContent = 'Mesra TikTok & Threads';
+          el.safetyScorePill.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
+          el.safetyDesc.textContent = 'Risiko sekatan rendah. Tona merah/darah telah dikawal dengan baik.';
+        } else if (score >= 60) {
+          el.safetyDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0 shadow-[0_0_8px_rgba(251,191,36,0.7)]';
+          el.safetyTitle.className = 'text-xs font-bold text-amber-300';
+          el.safetyTitle.textContent = 'Sederhana — Semak Kawasan Merah';
+          el.safetyScorePill.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/25';
+          el.safetyDesc.textContent = 'Masih ada sedikit tona merah. Naikkan Kepekaan atau guna mod Ketat/Berus.';
+        } else {
+          el.safetyDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0 shadow-[0_0_8px_rgba(244,63,94,0.8)] animate-pulse';
+          el.safetyTitle.className = 'text-xs font-bold text-rose-300';
+          el.safetyTitle.textContent = 'Risiko Kena Flag Tinggi';
+          el.safetyScorePill.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/25';
+          el.safetyDesc.textContent = 'Tona darah/luka dikesan. Tekan "Auto Selamat" untuk lindungi gambar.';
+        }
+      }
+
+      /**
+       * Menjalankan pemprosesan automatik penuh agar gambar mesra algoritma
+       * sosial media tanpa sekatan AI:
+       * 1. Penyesuaian tona asas mengikut profil (Pintar / Ketat / Hitam Putih Penuh).
+       * 2. Pengesanan kluster luka merah & darah kering (mengelak bulu kucing oren).
+       * 3. Penapisan hingar kluster + pengembangan margin + tepi lembut.
+       * 4. Gabungan lapisan Kabur + Hitam Putih berkekuatan tinggi pada bahagian luka.
+       * 5. Pengaktifan label penafian secara automatik (jika dihidupkan).
+       */
+      function runAutoSafeMode(options = {}) {
+        if (!state.hasImage) return;
+        const { recordUndo = true, silent = false } = options;
+
+        const w = state.width;
+        const h = state.height;
+        const preset = state.autoPreset;       // 'smart' | 'strict' | 'full-bw'
+        const sens = state.autoSensitivity;    // 1..10
+
+        // Simpan satu snapshot Undo sebelum sesi automatik bermula
+        if (recordUndo && !state.autoUndoLocked) {
+          pushUndoSnapshot();
+          state.autoUndoLocked = true;
+        }
+
+        // Langkah 1: Sediakan lapisan asas daripada gambar asal (non-destruktif)
+        committedCtx.clearRect(0, 0, w, h);
+        committedCtx.drawImage(origCanvas, 0, 0);
+
+        // Terapkan pelembutan tona global mengikut profil
+        if (preset === 'full-bw' || preset === 'strict' || preset === 'smart') {
+          const baseImg = committedCtx.getImageData(0, 0, w, h);
+          const bd = baseImg.data;
+
+          if (preset === 'full-bw') {
+            // Seluruh gambar ditukar kepada hitam putih bersih (paling kebal daripada flag darah)
+            for (let i = 0; i < bd.length; i += 4) {
+              const gray = 0.299 * bd[i] + 0.587 * bd[i + 1] + 0.114 * bd[i + 2];
+              const balanced = gray * 0.94 + 8;
+              bd[i] = balanced;
+              bd[i + 1] = balanced;
+              bd[i + 2] = balanced;
+            }
+          } else if (preset === 'strict') {
+            // Kurangkan ketepuan keseluruhan & neutralkan tona merah keras secara global
+            for (let i = 0; i < bd.length; i += 4) {
+              const r = bd[i], g = bd[i + 1], b = bd[i + 2];
+              const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+              // Lembutkan 32% ketepuan global untuk mood tenang
+              let nr = r * 0.68 + gray * 0.32;
+              let ng = g * 0.68 + gray * 0.32;
+              let nb = b * 0.68 + gray * 0.32;
+              // Neutralkan lebihan merah secara lembut
+              const maxGB = Math.max(ng, nb);
+              if (nr > maxGB + 12) {
+                const factor = Math.min(0.82, (nr - maxGB) / 85);
+                nr = nr * (1 - factor) + gray * factor;
+              }
+              bd[i] = nr;
+              bd[i + 1] = ng;
+              bd[i + 2] = nb;
+            }
+          } else if (preset === 'smart') {
+            // Kekalkan warna asal kucing, cuma lembutkan lonjakan merah terlalu pekat di latar/tepi luka
+            for (let i = 0; i < bd.length; i += 4) {
+              const r = bd[i], g = bd[i + 1], b = bd[i + 2];
+              const maxGB = Math.max(g, b);
+              if (r > maxGB + 38 && r > 90) {
+                const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                const factor = Math.min(0.45, (r - maxGB - 38) / 110);
+                bd[i] = r * (1 - factor) + gray * factor;
+                bd[i + 1] = g * (1 - factor * 0.4) + gray * (factor * 0.4);
+                bd[i + 2] = b * (1 - factor * 0.4) + gray * (factor * 0.4);
+              }
+            }
+          }
+          committedCtx.putImageData(baseImg, 0, 0);
+        }
+
+        // Langkah 2: Imbas kawasan luka merah / darah pada gambar asal
+        const maxScan = 420;
+        const scale = Math.min(1, maxScan / Math.max(w, h));
+        const sw = Math.max(32, Math.round(w * scale));
+        const sh = Math.max(32, Math.round(h * scale));
+
+        const scanCanvas = document.createElement('canvas');
+        scanCanvas.width = sw;
+        scanCanvas.height = sh;
+        const sCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+        sCtx.drawImage(origCanvas, 0, 0, sw, sh);
+
+        const d = sCtx.getImageData(0, 0, sw, sh).data;
+        const rawMask = new Uint8Array(sw * sh);
+
+        // Ambang dinamik berdasarkan kepekaan (1..10) & profil
+        const strictBoost = preset === 'strict' ? 1.5 : (preset === 'full-bw' ? 1.0 : 0);
+        const effSens = Math.min(11, sens + strictBoost);
+
+        const maxLowHue = 9 + effSens * 0.9;      // ~10°..19° (elak oren kucing >22°)
+        const minHighHue = 350 - effSens * 2.2;   // ~348°..326° (termasuk merah tua / merah jambu luka)
+        const minSat = Math.max(0.24, 0.56 - effSens * 0.028);
+        const minRedDiff = Math.max(0.08, 0.24 - effSens * 0.015);
+        const minVal = Math.max(0.08, 0.18 - effSens * 0.008);
+
+        for (let py = 0; py < sh; py++) {
+          for (let px = 0; px < sw; px++) {
+            const idx = (py * sw + px) * 4;
+            const r = d[idx] / 255;
+            const g = d[idx + 1] / 255;
+            const b = d[idx + 2] / 255;
+
+            const { h: hue, s: sat, v: val } = rgbToHsv(r, g, b);
+            const isWoundHue = (hue <= maxLowHue || hue >= minHighHue);
+            const isCrimson = isWoundHue && sat >= minSat && val >= minVal && val <= 0.96 && (r - g > minRedDiff) && (r - b > minRedDiff * 0.85);
+
+            // Juga kesan tona darah gelap / beku (maroon gelap) pada kepekaan sederhana-tinggi
+            const isDarkBlood = effSens >= 5 && (hue <= 16 || hue >= 338) && sat >= 0.36 && val >= 0.09 && val <= 0.42 && (r > g * 1.45) && (r > b * 1.35);
+
+            if (isCrimson || isDarkBlood) {
+              rawMask[py * sw + px] = 1;
+            }
+          }
+        }
+
+        // Langkah 3: Tapis hingar terpencil (3x3 kluster) supaya bintik tunggal diabaikan
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = sw;
+        maskCanvas.height = sh;
+        const mCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+        const maskImg = mCtx.createImageData(sw, sh);
+        const md = maskImg.data;
+        let detectedPixels = 0;
+
+        for (let py = 1; py < sh - 1; py++) {
+          for (let px = 1; px < sw - 1; px++) {
+            const p = py * sw + px;
+            if (!rawMask[p]) continue;
+            let neighbors = 0;
+            for (let oy = -1; oy <= 1; oy++) {
+              for (let ox = -1; ox <= 1; ox++) {
+                if (rawMask[(py + oy) * sw + (px + ox)]) neighbors++;
+              }
+            }
+            // Hanya kekalkan piksel yang membentuk kelompok luka sebenar
+            if (neighbors >= 3) {
+              const outIdx = p * 4;
+              md[outIdx] = 255;
+              md[outIdx + 1] = 255;
+              md[outIdx + 2] = 255;
+              md[outIdx + 3] = 255;
+              detectedPixels++;
+            }
+          }
+        }
+
+        if (detectedPixels >= 6) {
+          mCtx.putImageData(maskImg, 0, 0);
+
+          // Langkah 4: Kembangkan margin liputan luka & lembutkan tepi
+          const expanded = document.createElement('canvas');
+          expanded.width = sw;
+          expanded.height = sh;
+          const eCtx = expanded.getContext('2d', { willReadFrequently: true });
+
+          const spreadFactor = 0.015 + (effSens * 0.0022);
+          const spread = Math.max(4, Math.round(Math.min(sw, sh) * spreadFactor));
+          const offsets = [
+            [0, 0], [-spread, 0], [spread, 0], [0, -spread], [0, spread],
+            [-spread * 0.72, -spread * 0.72], [spread * 0.72, -spread * 0.72],
+            [-spread * 0.72, spread * 0.72], [spread * 0.72, spread * 0.72]
+          ];
+          offsets.forEach(([ox, oy]) => eCtx.drawImage(maskCanvas, ox, oy));
+
+          // Lembutkan saluran alfa topeng
+          const expData = eCtx.getImageData(0, 0, sw, sh);
+          const alphaBuf = new Uint8ClampedArray(expData.data.length);
+          for (let i = 0; i < expData.data.length; i += 4) {
+            const a = expData.data[i + 3];
+            expData.data[i] = a;
+            expData.data[i + 1] = a;
+            expData.data[i + 2] = a;
+            expData.data[i + 3] = 255;
+          }
+          boxBlurImageData(expData, Math.max(2, Math.round(spread * 0.95)));
+          for (let i = 0; i < expData.data.length; i += 4) {
+            const softAlpha = Math.min(255, expData.data[i] * 1.65);
+            alphaBuf[i] = 255;
+            alphaBuf[i + 1] = 255;
+            alphaBuf[i + 2] = 255;
+            alphaBuf[i + 3] = softAlpha;
+          }
+          expData.data.set(alphaBuf);
+          eCtx.putImageData(expData, 0, 0);
+
+          // Bina lapisan kabur + hitam putih berkekuatan optimum untuk mod automatik
+          const prevEffect = state.effect;
+          const prevStrength = state.strength;
+          state.effect = 'blur-bw';
+          state.strength = preset === 'strict' ? 9 : 8;
+          rebuildEffectCanvas();
+
+          // Gabungkan kawasan luka yang dikaburkan ke atas gambar asas
+          strokeMaskCtx.clearRect(0, 0, w, h);
+          strokeMaskCtx.imageSmoothingEnabled = true;
+          strokeMaskCtx.drawImage(expanded, 0, 0, w, h);
+
+          tempCompCtx.clearRect(0, 0, w, h);
+          tempCompCtx.globalCompositeOperation = 'source-over';
+          tempCompCtx.drawImage(strokeMaskCanvas, 0, 0);
+          tempCompCtx.globalCompositeOperation = 'source-in';
+          tempCompCtx.drawImage(effectCanvas, 0, 0);
+          tempCompCtx.globalCompositeOperation = 'source-over';
+
+          committedCtx.drawImage(tempCompCanvas, 0, 0);
+          strokeMaskCtx.clearRect(0, 0, w, h);
+
+          // Pulihkan pilihan kesan manual pengguna
+          state.effect = prevEffect;
+          state.strength = prevStrength;
+          rebuildEffectCanvas();
+        }
+
+        // Langkah 5: Tambah label penafian secara automatik jika diaktifkan
+        if (state.autoBadge) {
+          if (state.badge === 'none') state.badge = 'ms';
+        } else if (state.badge === 'ms') {
+          state.badge = 'none';
+        }
+        updateBadgeChipsUI();
+
+        // Papar hasil & nilai semula skor mesra sosial media
+        renderDisplay(false);
+        analyzeSafetyScore();
+
+        if (!silent) {
+          if (detectedPixels >= 6) {
+            showToast('Mod Automatik selesai! Bahagian luka dikaburkan & dineutralkan.', 'success');
+          } else if (preset === 'full-bw') {
+            showToast('Gambar ditukar ke Hitam Putih Penuh (Mesra Sosial Media).', 'success');
+          } else {
+            showToast('Tiada warna merah pekat dikesan. Naikkan Kepekaan atau guna Berus secara manual.', 'warn');
+          }
+        }
+      }
+
+      // =====================================================================
+      // 10. KAWALAN UI (ALAT, KESAN, SLIDER, LABEL)
+      // =====================================================================
+      function updateToolUI() {
+        document.querySelectorAll('.tool-btn').forEach((btn) => {
+          const active = btn.dataset.tool === state.tool;
+          btn.classList.toggle('active', active);
+          if (active) {
+            const activeClass = state.tool === 'auto'
+              ? 'tool-btn active flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border bg-emerald-500/15 border-emerald-400 text-emerald-400 transition'
+              : 'tool-btn active flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border bg-paw-500/15 border-paw-400 text-paw-400 transition';
+            btn.className = activeClass;
+          } else {
+            btn.className = 'tool-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border bg-surface-800 hover:bg-surface-700 border-surface-700 text-slate-300 transition';
+          }
+        });
+
+        // Tunjukkan kawalan berkaitan sahaja
+        const isAuto = state.tool === 'auto';
+        const isBadge = state.tool === 'badge';
+        const isPan = state.tool === 'pan';
+        const isEraser = state.tool === 'eraser';
+        const isOval = state.tool === 'oval';
+
+        el.autoPanel.classList.toggle('hidden', !isAuto);
+        el.effectStylesRow.classList.toggle('hidden', isAuto || isBadge || isPan || isEraser);
+        el.badgeOptionsRow.classList.toggle('hidden', !isBadge);
+        el.slidersPanel.classList.toggle('hidden', isAuto || isBadge || isPan);
+        el.brushSizeGroup.classList.toggle('hidden', isOval);
+        el.strengthGroup.classList.toggle('hidden', isEraser);
+
+        // Kemas kini teks panduan di atas kanvas
+        const hints = {
+          auto: 'Mod Automatik aktif • Laras Kepekaan atau pilih preset di bawah',
+          brush: 'Sapu jari pada bahagian luka untuk tambah kabur',
+          oval: 'Seret untuk buat bentuk bujur kabur dengan pantas',
+          eraser: 'Sapu untuk kembalikan bahagian asal yang terlebih kabur',
+          pan: 'Seret gambar untuk gerak kedudukan semasa dizum',
+          badge: 'Pilih label penafian selamat di bahagian bawah'
+        };
+        el.statusPillText.textContent = hints[state.tool] || '';
+      }
+
+      function updateAutoPresetUI() {
+        document.querySelectorAll('.auto-preset-chip').forEach((chip) => {
+          const active = chip.dataset.autoPreset === state.autoPreset;
+          if (active) {
+            chip.className = 'auto-preset-chip active shrink-0 px-3 py-2 rounded-xl text-xs font-semibold border bg-emerald-500 text-surface-950 border-emerald-400 shadow-md shadow-emerald-500/20 transition flex items-center gap-1.5';
+          } else {
+            chip.className = 'auto-preset-chip shrink-0 px-3 py-2 rounded-xl text-xs font-semibold border bg-surface-900 hover:bg-surface-700 text-slate-200 border-surface-700 transition flex items-center gap-1.5';
+          }
+        });
+
+        el.labelAutoBadgeState.textContent = state.autoBadge ? 'Auto Label: ON' : 'Auto Label: OFF';
+        el.btnAutoBadgeToggle.className = state.autoBadge
+          ? 'flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-semibold border bg-emerald-500/15 border-emerald-500/35 text-emerald-300 transition flex items-center justify-center gap-1.5'
+          : 'flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-semibold border bg-surface-900 border-surface-700 text-slate-400 transition flex items-center justify-center gap-1.5';
+      }
+      }
+
+      el.viewport.addEventListener('pointerup', finishPointerAction);
+      el.viewport.addEventListener('pointercancel', finishPointerAction);
+      el.viewport.addEventListener('pointerleave', () => {
+        el.brushCursor.classList.add('hidden');
+      });
+
+      // =====================================================================
+      // 9. IMBASAN MERAH AUTOMATIK (PEMBANTU PINTAR LUKA MERAH)
+      // =====================================================================
+      function runAutoDetectRed() {
+        if (!state.hasImage) return;
+
+        // Analisa pada resolusi pantas (maksimum 480px)
+        const maxScan = 480;
+        const scale = Math.min(1, maxScan / Math.max(state.width, state.height));
+        const sw = Math.max(32, Math.round(state.width * scale));
+        const sh = Math.max(32, Math.round(state.height * scale));
+
+        const scanCanvas = document.createElement('canvas');
+        scanCanvas.width = sw;
+        scanCanvas.height = sh;
+        const sCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+        sCtx.drawImage(origCanvas, 0, 0, sw, sh);
+
+        const srcData = sCtx.getImageData(0, 0, sw, sh);
+        const d = srcData.data;
+
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = sw;
+        maskCanvas.height = sh;
+        const mCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+        const maskImg = mCtx.createImageData(sw, sh);
+        const md = maskImg.data;
+
+        let redPixelCount = 0;
+
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i] / 255;
+          const g = d[i + 1] / 255;
+          const b = d[i + 2] / 255;
+
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          const delta = max - min;
+
+          if (delta === 0) continue;
+
+          // Kira Hue (0..360) dan Saturation (0..1)
+          let hue = 0;
+          if (max === r) {
+            hue = 60 * (((g - b) / delta) % 6);
+          } else if (max === g) {
+            hue = 60 * ((b - r) / delta + 2);
+          } else {
+            hue = 60 * ((r - g) / delta + 4);
+          }
+          if (hue < 0) hue += 360;
+
+          const sat = max === 0 ? 0 : delta / max;
+          const val = max;
+
+          // Julat tona merah darah / merah pekat (mengelakkan bulu oren "oyen" sekitar 18°-45° & merah jambu pucat)
+          const isCrimsonHue = (hue <= 13 || hue >= 342);
+          const isStrongRed = sat >= 0.42 && val >= 0.14 && val <= 0.94 && (r - g > 0.16) && (r - b > 0.16);
+
+          if (isCrimsonHue && isStrongRed) {
+            md[i] = 255;
+            md[i + 1] = 255;
+            md[i + 2] = 255;
+            md[i + 3] = 255;
+            redPixelCount++;
+          }
+        }
+
+        if (redPixelCount < 8) {
+          showToast('Tiada kawasan merah ketara dikesan. Gunakan alat Berus atau Bujur secara manual.', 'warn');
+          return;
+        }
+
+        mCtx.putImageData(maskImg, 0, 0);
+
+        // Kembangkan (dilate) sedikit & lembutkan tepi topeng supaya keseluruhan luka tertutup kemas
+        const expanded = document.createElement('canvas');
+        expanded.width = sw;
+        expanded.height = sh;
+        const eCtx = expanded.getContext('2d', { willReadFrequently: true });
+
+        // Lukis dengan sedikit ofset keliling untuk kembangkan liputan
+        const spread = Math.max(3, Math.round(Math.min(sw, sh) * 0.018));
+        const offsets = [
+          [0, 0], [-spread, 0], [spread, 0], [0, -spread], [0, spread],
+          [-spread * 0.7, -spread * 0.7], [spread * 0.7, -spread * 0.7],
+          [-spread * 0.7, spread * 0.7], [spread * 0.7, spread * 0.7]
+        ];
+        offsets.forEach(([ox, oy]) => {
+          eCtx.drawImage(maskCanvas, ox, oy);
+        });
+
+        // Lembutkan saluran alfa topeng
+        const expData = eCtx.getImageData(0, 0, sw, sh);
+        const alphaBuf = new Uint8ClampedArray(expData.data.length);
+        // Salin alfa ke RGB sementara untuk guna boxBlurImageData
+        for (let i = 0; i < expData.data.length; i += 4) {
+          const a = expData.data[i + 3];
+          expData.data[i] = a;
+          expData.data[i + 1] = a;
+          expData.data[i + 2] = a;
+          expData.data[i + 3] = 255;
+        }
+        boxBlurImageData(expData, Math.max(2, Math.round(spread * 0.9)));
+        for (let i = 0; i < expData.data.length; i += 4) {
+          const softAlpha = Math.min(255, expData.data[i] * 1.45);
+          alphaBuf[i] = 255;
+          alphaBuf[i + 1] = 255;
+          alphaBuf[i + 2] = 255;
+          alphaBuf[i + 3] = softAlpha;
+        }
+        expData.data.set(alphaBuf);
+        eCtx.putImageData(expData, 0, 0);
+
+        // Sahkan ke committedCanvas dengan sokongan Undo
+        pushUndoSnapshot();
+
+        strokeMaskCtx.clearRect(0, 0, state.width, state.height);
+        strokeMaskCtx.imageSmoothingEnabled = true;
+        strokeMaskCtx.drawImage(expanded, 0, 0, state.width, state.height);
+
+        tempCompCtx.clearRect(0, 0, state.width, state.height);
+        tempCompCtx.globalCompositeOperation = 'source-over';
+        tempCompCtx.drawImage(strokeMaskCanvas, 0, 0);
+        tempCompCtx.globalCompositeOperation = 'source-in';
+        tempCompCtx.drawImage(effectCanvas, 0, 0);
+        tempCompCtx.globalCompositeOperation = 'source-over';
+
+        committedCtx.drawImage(tempCompCanvas, 0, 0);
+        strokeMaskCtx.clearRect(0, 0, state.width, state.height);
+        renderDisplay(false);
+
+        showToast('Kawasan merah dikaburkan secara automatik! Guna Padam/Undo jika perlu laras.', 'success');
+      }
+
+      // =====================================================================
+      // 10. KAWALAN UI (ALAT, KESAN, SLIDER, LABEL)
+      // =====================================================================
+      function updateToolUI() {
+        document.querySelectorAll('.tool-btn').forEach((btn) => {
+          const active = btn.dataset.tool === state.tool;
+          btn.classList.toggle('active', active);
+          if (active) {
+            btn.className = 'tool-btn active flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border bg-paw-500/15 border-paw-400 text-paw-400 transition';
+          } else {
+            btn.className = 'tool-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border bg-surface-800 hover:bg-surface-700 border-surface-700 text-slate-300 transition';
+          }
+        });
+
+        // Tunjukkan kawalan berkaitan sahaja
+        const isBadge = state.tool === 'badge';
+        const isPan = state.tool === 'pan';
+        const isEraser = state.tool === 'eraser';
+        const isOval = state.tool === 'oval';
+
+        el.effectStylesRow.classList.toggle('hidden', isBadge || isPan || isEraser);
+        el.badgeOptionsRow.classList.toggle('hidden', !isBadge);
+        el.slidersPanel.classList.toggle('hidden', isBadge || isPan);
+        el.brushSizeGroup.classList.toggle('hidden', isOval);
+        el.strengthGroup.classList.toggle('hidden', isEraser);
+
+        // Kemas kini teks panduan di atas kanvas
+        const hints = {
+          brush: 'Sapu jari pada bahagian luka untuk kaburkan',
+          oval: 'Seret untuk buat bentuk bujur kabur dengan pantas',
+          eraser: 'Sapu untuk kembalikan bahagian asal yang terpadam',
+          pan: 'Seret gambar untuk gerak kedudukan semasa dizum',
+          badge: 'Pilih label penafian selamat di bahagian bawah'
+        };
+        el.statusPillText.textContent = hints[state.tool] || '';
+      }
+
+      function updateEffectChipsUI() {
+        document.querySelectorAll('.effect-chip').forEach((chip) => {
+          const active = chip.dataset.effect === state.effect;
+          if (active) {
+            chip.className = 'effect-chip active shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border bg-paw-500 text-surface-950 border-paw-400 shadow-md shadow-amber-500/20 transition flex items-center gap-1.5';
+          } else {
+            chip.className = 'effect-chip shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border bg-surface-800 hover:bg-surface-700 text-slate-200 border-surface-700 transition flex items-center gap-1.5';
+          }
+        });
+      }
+
+      function updateBadgeChipsUI() {
+        document.querySelectorAll('.badge-chip').forEach((chip) => {
+          const active = chip.dataset.badge === state.badge;
+          if (active) {
+            chip.className = 'badge-chip active shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border bg-paw-500 text-surface-950 border-paw-400 transition';
+          } else {
+            chip.className = 'badge-chip shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border bg-surface-800 hover:bg-surface-700 text-slate-200 border-surface-700 transition';
+          }
+        });
+      }
+
+      function updateFormatButtonsUI() {
+        document.querySelectorAll('.format-btn').forEach((btn) => {
+          const active = btn.dataset.format === state.exportFormat;
+          if (active) {
+            btn.className = 'format-btn active p-3 rounded-2xl border bg-paw-500/15 border-paw-400 text-paw-300 text-left transition';
+          } else {
+            btn.className = 'format-btn p-3 rounded-2xl border bg-surface-800 border-surface-700 text-slate-300 text-left transition';
+          }
+        });
+      }
+
+      // =====================================================================
+      // 11. EKSPORT, MUAT TURUN & KONGSI TERUS (WEB SHARE API)
+      // =====================================================================
+      function buildFinalExportCanvas() {
+        const out = document.createElement('canvas');
+        out.width = state.width;
+        out.height = state.height;
+        const ctx = out.getContext('2d');
+        ctx.drawImage(committedCanvas, 0, 0);
+        drawBadgeOverlay(ctx, state.width, state.height, state.badge);
+        return out;
+      }
+
+      function openExportModal() {
+        if (!state.hasImage) return;
+        const finalCanvas = buildFinalExportCanvas();
+        el.exportPreviewCanvas.width = finalCanvas.width;
+        el.exportPreviewCanvas.height = finalCanvas.height;
+        el.exportPreviewCanvas.getContext('2d').drawImage(finalCanvas, 0, 0);
+        updateFormatButtonsUI();
+        openModal('modal-export');
+      }
+
+      function getExportBlob(callback) {
+        const finalCanvas = buildFinalExportCanvas();
+        const mime = state.exportFormat === 'png' ? 'image/png' : 'image/jpeg';
+        const quality = state.exportFormat === 'png' ? undefined : 0.92;
+        finalCanvas.toBlob((blob) => callback(blob, mime), mime, quality);
+      }
+
+      function downloadFinalImage() {
+        getExportBlob((blob) => {
+          if (!blob) {
+            showToast('Gagal menjana fail gambar.', 'error');
+            return;
+          }
+          const ext = state.exportFormat === 'png' ? 'png' : 'jpg';
+          const filename = `pawssafe-kucing-${Date.now()}.${ext}`;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          showToast('Gambar berjaya dimuat turun ke galeri!', 'success');
+          closeModal('modal-export');
+        });
+      }
+
+      function shareFinalImage() {
+        getExportBlob(async (blob, mime) => {
+          if (!blob) {
+            showToast('Gagal menyediakan gambar untuk dikongsi.', 'error');
+            return;
+          }
+          const ext = state.exportFormat === 'png' ? 'png' : 'jpg';
+          const file = new File([blob], `pawssafe-kucing.${ext}`, { type: mime });
+
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({
+                files: [file],
+                title: 'Bantuan Kucing (PawsSafe)',
+                text: 'Mohon doa & bantuan untuk anak bulus ini.'
+              });
+              showToast('Sedia dikongsi!', 'success');
+              closeModal('modal-export');
+            } catch (err) {
+              if (err.name !== 'AbortError') {
+                showToast('Perkongsian dibatalkan. Anda boleh guna butang Muat Turun.', 'info');
+              }
+            }
+          } else {
+            showToast('Pelayar ini tidak menyokong kongsi fail terus. Memuat turun gambar...', 'info');
+            downloadFinalImage();
+          }
+        });
+      }
+
+      // =====================================================================
+      // 12. PENGIKATAN ACARA (EVENT LISTENERS)
+      // =====================================================================
+      el.btnPickPhoto.addEventListener('click', () => el.fileInput.click());
+      el.btnChangePhoto.addEventListener('click', () => el.fileInput.click());
+      el.btnLoadDemo.addEventListener('click', loadDemoCatImage);
+
+      el.fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleImageFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      // Sokongan seret & lepas (Drag & Drop) untuk desktop
+      el.dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.dropzone.classList.add('border-paw-400', 'bg-surface-800');
+      });
+      el.dropzone.addEventListener('dragleave', () => {
+        el.dropzone.classList.remove('border-paw-400', 'bg-surface-800');
+      });
+      el.dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.dropzone.classList.remove('border-paw-400', 'bg-surface-800');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleImageFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Undo / Redo / Reset
+      el.btnUndo.addEventListener('click', performUndo);
+      el.btnRedo.addEventListener('click', performRedo);
+      el.btnReset.addEventListener('click', () => openModal('modal-confirm-reset'));
+      el.btnConfirmResetYes.addEventListener('click', () => {
+        if (!state.hasImage) return;
+        state.autoUndoLocked = false;
+        pushUndoSnapshot();
+        committedCtx.clearRect(0, 0, state.width, state.height);
+        committedCtx.drawImage(origCanvas, 0, 0);
+        state.badge = 'none';
+        updateBadgeChipsUI();
+        renderDisplay(false);
+        analyzeSafetyScore();
+        closeModal('modal-confirm-reset');
+        showToast('Gambar dikembalikan ke asal.', 'info');
+      });
+
+      // Tahan untuk Banding (Desktop + Sentuhan)
+      const startCompare = (e) => {
+        e.preventDefault();
+        if (!state.hasImage) return;
+        state.isComparing = true;
+        el.statusPillText.textContent = 'Memaparkan gambar ASAL';
+        renderDisplay(false);
+      };
+      const stopCompare = () => {
+        if (!state.isComparing) return;
+        state.isComparing = false;
+        updateToolUI();
+        renderDisplay(false);
+      };
+      el.btnCompare.addEventListener('pointerdown', startCompare);
+      el.btnCompare.addEventListener('pointerup', stopCompare);
+      el.btnCompare.addEventListener('pointerleave', stopCompare);
+      el.btnCompare.addEventListener('pointercancel', stopCompare);
+
+      // Kawalan Zum
+      el.btnZoomIn.addEventListener('click', () => {
+        state.zoom = Math.min(3.5, +(state.zoom + 0.5).toFixed(2));
+        updateTransformCSS();
+      });
+      el.btnZoomOut.addEventListener('click', () => {
+        state.zoom = Math.max(0.75, +(state.zoom - 0.5).toFixed(2));
+        if (state.zoom <= 1) {
+          state.panX = 0;
+          state.panY = 0;
+        }
+        updateTransformCSS();
+      });
+      el.btnZoomReset.addEventListener('click', () => {
+        state.zoom = 1;
+        state.panX = 0;
+        state.panY = 0;
+        updateTransformCSS();
+      });
+
+      // Pilihan Alat Utama
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const prevTool = state.tool;
+          state.tool = btn.dataset.tool;
+          if (state.tool !== 'auto') {
+            state.autoUndoLocked = false;
+          }
+          updateToolUI();
+          if (state.tool === 'auto' && prevTool !== 'auto' && state.hasImage) {
+            updateAutoPresetUI();
+          }
+        });
+      });
+
+      // Suis Auto Semasa Muat Naik
+      el.toggleAutoUpload.addEventListener('change', (e) => {
+        state.autoOnUpload = e.target.checked;
+      });
+
+      // Butang Pantas "Auto Selamat" di Bar Keselamatan
+      el.btnQuickAuto.addEventListener('click', () => {
+        if (!state.hasImage) return;
+        state.tool = 'auto';
+        state.autoUndoLocked = false;
+        updateToolUI();
+        updateAutoPresetUI();
+        runAutoSafeMode({ recordUndo: true, silent: false });
+      });
+
+      // Pilihan Preset Automatik (Pintar / Ketat / Hitam Putih Penuh)
+      document.querySelectorAll('.auto-preset-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          state.autoPreset = chip.dataset.autoPreset;
+          updateAutoPresetUI();
+          runAutoSafeMode({ recordUndo: true, silent: false });
+        });
+      });
+
+      // Slider Kepekaan Automatik (dengan debounce ringan supaya lancar di telefon)
+      let autoSensTimer = null;
+      el.sliderAutoSens.addEventListener('input', (e) => {
+        state.autoSensitivity = Number(e.target.value);
+        el.labelAutoSens.textContent = `${state.autoSensitivity}/10`;
+        clearTimeout(autoSensTimer);
+        autoSensTimer = setTimeout(() => {
+          runAutoSafeMode({ recordUndo: true, silent: true });
+        }, 70);
+      });
+
+      // Suis Auto Label Penafian
+      el.btnAutoBadgeToggle.addEventListener('click', () => {
+        state.autoBadge = !state.autoBadge;
+        if (state.autoBadge) {
+          state.badge = 'ms';
+        } else {
+          state.badge = 'none';
+        }
+        updateAutoPresetUI();
+        updateBadgeChipsUI();
+        renderDisplay(false);
+        analyzeSafetyScore();
+      });
+
+      // Butang Imbas Semula
+      el.btnRerunAuto.addEventListener('click', () => {
+        state.autoUndoLocked = false;
+        runAutoSafeMode({ recordUndo: true, silent: false });
+      });
+
+      // Pilihan Gaya Kesan
+      document.querySelectorAll('.effect-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          state.effect = chip.dataset.effect;
+          updateEffectChipsUI();
+          rebuildEffectCanvas();
+        });
+      });
+
+      // Pilihan Label Penafian
+      document.querySelectorAll('.badge-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          state.badge = chip.dataset.badge;
+          updateBadgeChipsUI();
+          renderDisplay(false);
+          analyzeSafetyScore();
+        });
+      });
+
+      // Slider Saiz Berus
+      el.sliderBrushSize.addEventListener('input', (e) => {
+        state.brushSize = Number(e.target.value);
+        el.labelBrushSize.textContent = state.brushSize;
+        const dotPx = Math.max(6, Math.min(22, Math.round(state.brushSize / 5.5)));
+        el.brushDotPreview.style.width = `${dotPx}px`;
+        el.brushDotPreview.style.height = `${dotPx}px`;
+      });
+
+      // Slider Tahap Kabur
+      el.sliderStrength.addEventListener('input', (e) => {
+        state.strength = Number(e.target.value);
+        el.labelStrength.textContent = state.strength;
+        if (state.strength <= 4) {
+          el.strengthBadge.textContent = 'Ringan';
+          el.strengthBadge.className = 'text-[11px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-lg shrink-0';
+        } else if (state.strength <= 7) {
+          el.strengthBadge.textContent = 'Kuat';
+          el.strengthBadge.className = 'text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded-lg shrink-0';
+        } else {
+          el.strengthBadge.textContent = 'Maks';
+          el.strengthBadge.className = 'text-[11px] font-semibold text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2 py-1 rounded-lg shrink-0';
+        }
+        rebuildEffectCanvas();
+      });
+
+      // Modal & Eksport
+      el.btnExportOpen.addEventListener('click', openExportModal);
+      el.btnDownloadFinal.addEventListener('click', downloadFinalImage);
+      el.btnShareFinal.addEventListener('click', shareFinalImage);
+      el.btnTips.addEventListener('click', () => openModal('modal-tips'));
+      el.btnInstall.addEventListener('click', () => openModal('modal-install'));
+
+      el.btnNativeInstall.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          showToast('PawsSafe sedang dipasang ke peranti anda!', 'success');
+          closeModal('modal-install');
+        }
+        deferredInstallPrompt = null;
+        el.btnNativeInstall.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.format-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.exportFormat = btn.dataset.format;
+          updateFormatButtonsUI();
+        });
+      });
+
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+      });
+
+      // Tutup modal bila klik kawasan gelap di luar kad modal
+      ['modal-export', 'modal-tips', 'modal-install', 'modal-confirm-reset'].forEach((id) => {
+        const modal = document.getElementById(id);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal(id);
+        });
+      });
+
+      // Pintasan papan kekunci (Ctrl+Z / Ctrl+Y) untuk pengguna komputer
+      window.addEventListener('keydown', (e) => {
+        if (!state.hasImage) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) performRedo();
+          else performUndo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          performRedo();
+        }
+      });
+
+      // =====================================================================
+      // 13. INISIALISASI APLIKASI
+      // =====================================================================
+      window.onload = () => {
+        initPWAManifest();
+        updateToolUI();
+        updateAutoPresetUI();
+        updateEffectChipsUI();
+        updateBadgeChipsUI();
+      };
+    })();
+  </script>
+</body>
+</html>
